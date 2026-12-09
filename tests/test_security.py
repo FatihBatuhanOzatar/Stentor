@@ -52,7 +52,8 @@ def test_phone_cannot_publish_alarm_state(env):
     hub = connected_client("hub", env["STENTOR_HUB_PASSWORD"])
     phone = connected_client("phone1", env["STENTOR_PHONE1_PASSWORD"])
     received = []
-    hub.on_message = lambda c, userdata, msg: received.append(msg.topic)
+    # Broker'da önceden kalmış retained mesajlar (abone olunca hemen gelir) sayılmaz; yalnızca canlı yayınlar.
+    hub.on_message = lambda c, userdata, msg: None if msg.retain else received.append(msg.topic)
     hub.subscribe([("stentor/alarm/state", 1), ("stentor/zone1/telemetry", 1)])
     time.sleep(0.5)
 

@@ -11,8 +11,8 @@ CMPE4638 Introduction to IoT, dönem projesi. Eğitim amaçlı bir prototiptir; 
 | Faz | İçerik | Durum |
 |---|---|---|
 | 0 | Akustik fizibilite (`phase0/`) | Tamam. Ölçümler: `phase0/measurements/` |
-| 1 | Güvenli broker: TLS, şifre, ACL, güvenlik testleri | Bu faz |
-| 2 | Hub: durum makinesi, SQLite, alarm simülatörü | — |
+| 1 | Güvenli broker: TLS, şifre, ACL, güvenlik testleri | Tamam |
+| 2 | Hub: durum makinesi, SQLite, alarm simülatörü, yazılım telefonu | Tamam (yalnızca yazılım testleri) |
 | 3 | Android uygulaması (Java) | — |
 | 4 | Panel, kalibrasyon, test raporu | — |
 
@@ -29,6 +29,34 @@ CMPE4638 Introduction to IoT, dönem projesi. Eğitim amaçlı bir prototiptir; 
    - Yalnızca 8883 portunu açar (TLS). Şifresiz bağlantı ve anonim kullanıcı yoktur.
 5. **Testler:** `python -m pytest -v`
    - Broker çalışmıyorsa testler onu kendisi başlatır.
+
+## Çalıştırma (her biri ayrı bir terminalde, depo kökünden)
+
+| Terminal | Komut | Görevi |
+|---|---|---|
+| 1 | `powershell -ExecutionPolicy Bypass -File scripts\start_broker.ps1` | MQTT broker (TLS) |
+| 2 | `python -m hub` | Karar mantığı; kayıtları `results/stentor.db` dosyasına yazar |
+| 3 | `python -m sim.central_alarm` | Merkezi alarm: `a` başlatır (test sesi çalar), `k` kapatır |
+| 4 | `python -m sim.phone` | Gerçek telefon yokken yazılım telefonu: `o` açık, `e` engelli, `d` bağlantıyı kopar, `b` yeniden bağlan |
+
+## Hub nasıl karar verir?
+
+Hub'ın kararları [hub/fsm.py](hub/fsm.py) dosyasındaki durum makinesinde verilir:
+
+| Durum | Anlamı | Yedek alarm |
+|---|---|---|
+| IDLE | Merkezi alarm kapalı | Kapalı |
+| VERIFYING | Alarm yeni başladı, ses kanıtı bekleniyor (en fazla 3 s) | Kapalı |
+| COVERED | Ses bölgeye yeterince güçlü ulaşıyor | Kapalı |
+| FAILOVER | Ses yetersiz: akustik kör nokta | **Açık** |
+| NO_DATA | Alarm aktif ama telefondan veri gelmiyor (güvenli taraf) | **Açık** |
+
+Karar kuralları:
+
+- **Yeterlilik:** Bir ses çerçevesi iki tonun ikisi de gürültünün en az 15 dB üstündeyse "imza var" sayılır. Yeterlilik, imzanın seviyesine bakar: eşik T, histerezis ±2 dB.
+- **Gürültü süzme:** Kısa sıçramaları 5 çerçevelik medyan ve "art arda N çerçeve" kuralı süzer.
+- **Geçersiz çerçeveler:** `valid=false` çerçeveler (telefon kendi yedek alarmını çalarken) kanıt olarak da yetersizlik olarak da sayılmaz.
+- **Alarmı kapatma:** Alarmı yalnızca merkezi alarmdan gelen açık bir "kapandı" mesajı kapatır. Bağlantı kopması (LWT) NO_DATA'ya götürür; veri geri gelince hub FAILOVER üzerinden ve ancak kanıt varsa COVERED'a döner.
 
 ## Güvenlik özeti
 
