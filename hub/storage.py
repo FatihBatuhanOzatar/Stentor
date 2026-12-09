@@ -16,6 +16,10 @@ CREATE TABLE IF NOT EXISTS commands (
     cmd_id INTEGER PRIMARY KEY, t REAL, session INTEGER, backup INTEGER, reason TEXT, ack_t REAL);
 CREATE TABLE IF NOT EXISTS events (
     t REAL, kind TEXT, detail TEXT);
+CREATE TABLE IF NOT EXISTS test_runs (
+    id INTEGER PRIMARY KEY, scenario INTEGER, note TEXT, start_t REAL, end_t REAL);
+CREATE TABLE IF NOT EXISTS marks (
+    run_id INTEGER, t REAL, label TEXT);
 """
 
 
@@ -23,6 +27,7 @@ class Storage:
     def __init__(self, path):
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
         # Hub'da MQTT ve zamanlayıcı ayrı iş parçacıklarında çalışır; erişimi hub'ın kilidi sıralar.
+        self.path = path
         self.db = sqlite3.connect(path, check_same_thread=False)
         self.db.executescript(SCHEMA)
 
@@ -42,6 +47,18 @@ class Storage:
 
     def event(self, t, kind, detail=""):
         self.db.execute("INSERT INTO events VALUES (?,?,?)", (t, kind, detail))
+
+    # --- kabul testi kayıtları (panelden başlatılır) ---
+
+    def start_run(self, t, scenario, note):
+        return self.db.execute("INSERT INTO test_runs (scenario, note, start_t) VALUES (?,?,?)",
+                               (scenario, note, t)).lastrowid
+
+    def mark(self, run_id, t, label):
+        self.db.execute("INSERT INTO marks VALUES (?,?,?)", (run_id, t, label))
+
+    def end_run(self, run_id, t):
+        self.db.execute("UPDATE test_runs SET end_t = ? WHERE id = ?", (t, run_id))
 
     def commit(self):
         self.db.commit()

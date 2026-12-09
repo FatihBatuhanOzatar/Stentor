@@ -28,7 +28,7 @@ def wait_until(condition, timeout):
 
 @pytest.fixture
 def system(env, tmp_path):
-    hub = Hub(str(tmp_path / "e2e.db"), verbose=False)
+    hub = Hub(str(tmp_path / "e2e.db"), verbose=False, calibration_file=str(tmp_path / "cal.json"))
     hub.start()
     stop = threading.Event()
     runner = threading.Thread(target=hub.run, args=(stop,), daemon=True)
@@ -122,3 +122,20 @@ def test_e2e_malformed_telemetry_is_rejected_and_logged(system):
     time.sleep(0.5)
     assert query(hub, "SELECT COUNT(*) FROM events WHERE kind = 'rejected'") == [(1,)]
     assert hub.fsm.state == IDLE
+
+
+def test_e2e_calibration_sets_threshold_from_phone_measurements(system):
+    hub, alarm, phone = system
+    phone.level = OPEN_DB
+    hub.start_calibration("open")
+    wait_until(lambda: "open" in hub.calibration.results, 6)
+    phone.level = BLOCKED_DB
+    time.sleep(0.3)                       # örtü yerleşsin (gerçek kullanımda da düğmeye örtüden sonra basılır)
+    hub.start_calibration("blocked")
+    wait_until(lambda: "blocked" in hub.calibration.results, 6)
+
+    threshold, problems = hub.save_calibration()
+    assert problems == []
+    assert abs(threshold - (OPEN_DB + BLOCKED_DB) / 2) <= 0.1
+    assert hub.fsm.threshold_db == threshold
+    assert hub.fsm.state == IDLE and not phone.backup     # kalibrasyon alarm başlatmaz

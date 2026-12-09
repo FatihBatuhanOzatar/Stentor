@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stentor Panel</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --text:#1d2330; --muted:#667085; --line:#d9dde5;
+          --ok:#2e7d32; --warn:#b26a00; --bad:#c62828; --idle:#546e7a; --accent:#1565c0; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#14171c; --card:#1d2128; --text:#e6e9ef; --muted:#98a2b3; --line:#323844; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 system-ui, sans-serif; }
+  main { max-width:1100px; margin:0 auto; padding:16px; display:grid; gap:12px;
+         grid-template-columns:repeat(auto-fit, minmax(330px, 1fr)); }
+  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; }
+  h1 { font-size:18px; margin:0; } h2 { font-size:14px; margin:0 0 10px; color:var(--muted); font-weight:600; }
+  .wide { grid-column:1 / -1; }
+  #state { font-size:30px; font-weight:700; padding:14px; border-radius:8px; color:#fff; text-align:center; }
+  #backup { text-align:center; margin-top:8px; font-weight:600; }
+  dl { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; margin:0; }
+  dt { color:var(--muted); } dd { margin:0; font-variant-numeric:tabular-nums; }
+  canvas { width:100%; height:220px; display:block; }
+  button { font:inherit; padding:6px 12px; border-radius:6px; border:1px solid var(--line);
+           background:var(--card); color:var(--text); cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  select, input { max-width:100%; min-width:0; font:inherit; padding:5px; border-radius:6px; border:1px solid var(--line);
+                  background:var(--card); color:var(--text); }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:6px 0; }
+  .muted { color:var(--muted); } .bad { color:var(--bad); } .good { color:var(--ok); }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:5px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  ol { margin:0; padding-left:18px; } li { margin:2px 0; }
+  .legend span { display:inline-block; width:10px; height:10px; border-radius:2px; margin:0 4px 0 10px; }
+</style>
+</head>
+<body>
+<main>
+  <section class="wide"><div class="row" style="justify-content:space-between">
+    <h1>Stentor · Bölge 1</h1><span class="muted" id="conn"></span></div></section>
+
+  <section>
+    <h2>Karar</h2>
+    <div id="state">—</div>
+    <div id="backup"></div>
+    <dl style="margin-top:12px">
+      <dt>Merkezi alarm</dt><dd id="alarm"></dd>
+      <dt>Telefon</dt><dd id="phone"></dd>
+      <dt>Son telemetri</dt><dd id="age"></dd>
+      <dt>Son onay (ack)</dt><dd id="ack"></dd>
+      <dt>Eşik T</dt><dd id="thr"></dd>
+    </dl>
+  </section>
+
+  <section>
+    <h2>Son geçişler</h2>
+    <ol id="transitions" class="muted"></ol>
+  </section>
+
+  <section class="wide">
+    <h2>Telefonun duyduğu seviye (son 15 s)</h2>
+    <canvas id="chart"></canvas>
+    <div class="muted legend">
+      <span style="background:var(--accent)"></span>imza var
+      <span style="background:var(--muted)"></span>imza yok
+      <span style="background:var(--warn)"></span>geçersiz (yedek alarm çalıyor)
+      <span style="background:var(--bad)"></span>eşik T ± histerezis
+    </div>
+  </section>
+
+  <section>
+    <h2>Kalibrasyon (3 nokta)</h2>
+    <p class="muted" style="margin-top:0">Alarm simülatöründe <b>t</b> ile yalnızca test sesini çal (alarm başlamaz, yedek alarm çalmaz).
+      Her ölçüm 3 s sürer.</p>
+    <div class="row">
+      <button data-cal="ambient">1. Ortam (ses kapalı)</button>
+      <button data-cal="open">2. Açık (ses açık)</button>
+      <button data-cal="blocked">3. Engelli (hoparlör örtülü)</button>
+    </div>
+    <div id="calstatus" class="muted"></div>
+    <table id="caltable" style="margin:8px 0"></table>
+    <div class="row"><button class="primary" id="calsave">Eşiği kaydet</button><span id="calmsg"></span></div>
+  </section>
+
+  <section>
+    <h2>Kabul testi kaydı</h2>
+    <div class="row">
+      <select id="scenario" style="width:100%"></select>
+    </div>
+    <div class="row">
+      <input id="note" placeholder="not (ör. laptop ceketle sarıldı)" style="flex:1">
+      <button class="primary" id="runstart">Başlat</button>
+    </div>
+    <div class="row">
+      <button data-mark="engel kondu">Engel kondu</button>
+      <button data-mark="engel kalktı">Engel kalktı</button>
+      <button data-mark="bağlantı kesildi">Bağlantı kesildi</button>
+      <button data-mark="bağlantı geldi">Bağlantı geldi</button>
+      <button id="runend">Bitir</button>
+    </div>
+    <div id="runstatus" class="muted"></div>
+  </section>
+
+  <section class="wide">
+    <div class="row" style="justify-content:space-between">
+      <h2 style="margin:0">Rapor</h2><button id="refreshreport">Yenile</button></div>
+    <p class="muted">"Görüldü" yalnızca kayıttaki geçişlerin senaryonun beklentisine uyduğunu söyler.
+      Markdown sürümü: <code>python -m hub.report</code></p>
+    <table id="report"></table>
+  </section>
+</main>
+
+<script>
+const COLORS = { IDLE: "var(--idle)", VERIFYING: "var(--warn)", COVERED: "var(--ok)",
+                 FAILOVER: "var(--bad)", NO_DATA: "var(--bad)" };
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+async function post(url, data) {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" },
+                               body: JSON.stringify(data || {}) });
+  return { ok: r.ok, data: await r.json() };
+}
+
+function fmtDb(v) { return v == null ? "—" : v.toFixed(1) + " dBFS"; }
+
+function render(s) {
+  $("conn").textContent = s.broker_connected ? "hub → broker: bağlı (TLS)" : "hub → broker: BAĞLI DEĞİL";
+  $("state").textContent = s.state;
+  $("state").style.background = COLORS[s.state];
+  $("backup").innerHTML = s.backup ? '<span class="bad">Yedek alarm: AÇIK</span>'
+                                   : '<span class="good">Yedek alarm: kapalı</span>';
+  $("alarm").textContent = s.alarm_active ? "AKTİF (oturum " + s.session + ")" : "kapalı";
+  $("phone").textContent = s.phone_online ? "çevrimiçi" : "ÇEVRİMDIŞI";
+  $("age").textContent = s.telemetry_age == null ? "hiç gelmedi" : s.telemetry_age + " s önce";
+  $("ack").textContent = s.last_ack ? ("komut " + s.last_ack.cmd_id + ": yedek " + (s.last_ack.backup ? "açık" : "kapalı")) : "—";
+  $("thr").textContent = fmtDb(s.threshold) + " (±" + s.hysteresis + " dB)";
+
+  $("transitions").innerHTML = s.transitions.map(t =>
+    `<li><b>${t.old} → ${t.new}</b> <span>${t.ago} s önce</span><br>${esc(t.reason)}</li>`).join("") || "<li>henüz yok</li>";
+
+  drawChart(s);
+  renderCalibration(s.calibration);
+  renderRun(s.run);
+}
+
+function drawChart(s) {
+  const c = $("chart"), dpr = window.devicePixelRatio || 1;
+  const w = c.clientWidth, h = c.clientHeight;
+  c.width = w * dpr; c.height = h * dpr;
+  const g = c.getContext("2d"); g.scale(dpr, dpr);
+  const top = -50, bottom = -120;                       // dBFS ekseni
+  const x = (t) => w * (1 + t / 15), y = (db) => h * (top - Math.max(bottom, Math.min(top, db))) / (top - bottom);
+  g.strokeStyle = css("--line"); g.fillStyle = css("--muted"); g.font = "11px system-ui";
+  for (let db = top; db >= bottom; db -= 10) {
+    g.beginPath(); g.moveTo(0, y(db)); g.lineTo(w, y(db)); g.stroke(); g.fillText(db, 2, y(db) - 2);
+  }
+  g.fillStyle = css("--bad"); g.globalAlpha = 0.12;      // histerezis bandı
+  g.fillRect(0, y(s.threshold + s.hysteresis), w, y(s.threshold - s.hysteresis) - y(s.threshold + s.hysteresis));
+  g.globalAlpha = 1; g.strokeStyle = css("--bad"); g.setLineDash([5, 4]);
+  g.beginPath(); g.moveTo(0, y(s.threshold)); g.lineTo(w, y(s.threshold)); g.stroke(); g.setLineDash([]);
+  for (const [t, level, detected, valid] of s.history) {
+    g.fillStyle = !valid ? css("--warn") : detected ? css("--accent") : css("--muted");
+    g.fillRect(x(t) - 1.5, y(level) - 1.5, 3, 3);
+  }
+}
+
+const KIND_NAMES = { ambient: "Ortam", open: "Açık", blocked: "Engelli" };
+function renderCalibration(c) {
+  $("calstatus").textContent = c.active ? `${KIND_NAMES[c.active]} ölçülüyor… %${Math.round(c.progress * 100)}` : "";
+  const rows = Object.entries(c.results).map(([k, r]) =>
+    `<tr><td>${KIND_NAMES[k]}</td><td>${fmtDb(r.level)}</td><td>imza %${Math.round(r.detect * 100)}</td><td>${r.n} çerçeve</td></tr>`);
+  $("caltable").innerHTML = rows.join("");
+  if (!c.active) {
+    $("calmsg").innerHTML = c.proposal != null ? `Önerilen T = <b>${c.proposal} dBFS</b>`
+      : `<span class="muted">${(c.problems || []).join(" ")}</span>`;
+  }
+}
+
+function renderRun(run) {
+  $("runstatus").innerHTML = run
+    ? `Kayıt sürüyor: <b>koşu ${run.id}, S${run.scenario}</b> · ${run.elapsed} s` +
+      (run.marks.length ? " · işaretler: " + run.marks.map(m => `${esc(m.label)} (+${m.t} s)`).join(", ") : "")
+    : "Kayıt yok.";
+}
+
+async function loadReport() {
+  const runs = await (await fetch("/api/report")).json();
+  const head = "<tr><th>#</th><th>Senaryo</th><th>Not</th><th>Beklenen davranış</th><th>Yedek açılma</th>" +
+               "<th>Yanlış alarm</th><th>Tepki süreleri</th><th>En uzun ack</th></tr>";
+  $("report").innerHTML = head + runs.map(r => `<tr>
+    <td>${r.id}</td><td>S${r.scenario}</td><td>${esc(r.note || "—")}</td>
+    <td class="${r.observed === true ? "good" : r.observed === false ? "bad" : ""}">
+      ${r.observed === true ? "görüldü" : r.observed === false ? "GÖRÜLMEDİ" : "—"}: ${esc(r.verdict)}</td>
+    <td>${r.turned_on}</td><td>${r.false_alarms == null ? "—" : r.false_alarms}</td>
+    <td>${r.reactions.map(esc).join("<br>") || "—"}</td>
+    <td>${r.ack_max == null ? "—" : Math.round(r.ack_max * 1000) + " ms"}</td></tr>`).join("");
+}
+
+document.querySelectorAll("[data-cal]").forEach(b => b.onclick = () => post("/api/calibration/start", { kind: b.dataset.cal }));
+$("calsave").onclick = async () => {
+  const r = await post("/api/calibration/save");
+  $("calmsg").innerHTML = r.ok ? `<span class="good">Kaydedildi: T = ${r.data.threshold} dBFS</span>`
+                               : `<span class="bad">${r.data.problems.join(" ")}</span>`;
+};
+$("runstart").onclick = () => post("/api/run/start", { scenario: Number($("scenario").value), note: $("note").value });
+document.querySelectorAll("[data-mark]").forEach(b => b.onclick = () => post("/api/run/mark", { label: b.dataset.mark }));
+$("runend").onclick = async () => { await post("/api/run/end"); loadReport(); };
+$("refreshreport").onclick = loadReport;
+
+(async () => {
+  const scenarios = await (await fetch("/api/scenarios")).json();
+  $("scenario").innerHTML = Object.entries(scenarios).map(([k, v]) => `<option value="${k}">S${k}: ${v}</option>`).join("");
+  loadReport();
+  async function tick() {
+    try { render(await (await fetch("/api/state")).json()); }
+    catch (e) { $("conn").textContent = "panel hub'a ulaşamıyor"; }
+    setTimeout(tick, 250);
+  }
+  tick();
+})();
+</script>
+</body>
+</html>

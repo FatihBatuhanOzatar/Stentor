@@ -4,7 +4,7 @@
   1) Dijital durum: stentor/alarm/state konusuna {"active", "session", "ts"} yayınlar (retained).
   2) Akustik çıkış: PC hoparlöründen iki tonlu test sesini (2430 + 3570 Hz) döngüde çalar.
 
-Kullanım:  python -m sim.central_alarm        (a = başlat, k = kapat, q = çık)
+Kullanım:  python -m sim.central_alarm        (a = başlat, k = kapat, t = yalnızca test sesi, q = çık)
 """
 import array
 import math
@@ -75,6 +75,15 @@ class CentralAlarm:
             import winsound
             winsound.PlaySound(None, 0)
 
+    def test_tone(self, on):
+        """Kalibrasyon için: yalnızca ses, dijital alarm DEĞİL (hub IDLE kalır, yedek alarm çalmaz)."""
+        if self.sound:
+            import winsound
+            if on:
+                winsound.PlaySound(WAV_PATH, winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_LOOP)
+            else:
+                winsound.PlaySound(None, 0)
+
     def close(self):
         if self.sound:
             import winsound
@@ -87,16 +96,22 @@ def main():
     alarm = CentralAlarm(sound="--mute" not in sys.argv)
     if not alarm.connected.wait(5):
         print("Broker'a bağlanılamadı (broker çalışıyor mu?)")
-    print("Merkezi alarm simülatörü | a = başlat, k = kapat, q = çık")
+    print("Merkezi alarm simülatörü | a = başlat, k = kapat, t = yalnızca test sesi (kalibrasyon), q = çık")
+    tone_on = False
     try:
         while True:
             key = input("> ").strip().lower()
             if key == "a":
+                tone_on = False
                 alarm.start()
                 print("ALARM AKTİF (oturum", alarm.state["session"], ")")
             elif key == "k":
                 alarm.stop()
                 print("alarm kapatıldı")
+            elif key == "t" and not alarm.state["active"]:
+                tone_on = not tone_on
+                alarm.test_tone(tone_on)
+                print("test sesi " + ("ÇALIYOR (alarm aktif değil)" if tone_on else "durdu"))
             elif key == "q":
                 break
     except (KeyboardInterrupt, EOFError):

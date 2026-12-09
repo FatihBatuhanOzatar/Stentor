@@ -14,7 +14,7 @@ CMPE4638 Introduction to IoT, dönem projesi. Eğitim amaçlı bir prototiptir; 
 | 1 | Güvenli broker: TLS, şifre, ACL, güvenlik testleri | Tamam |
 | 2 | Hub: durum makinesi, SQLite, alarm simülatörü, yazılım telefonu | Tamam (yalnızca yazılım testleri) |
 | 3 | Android uygulaması (Java, `android/`) | Kod ve JVM testleri tamam; gerçek cihaz denemesi bekliyor |
-| 4 | Panel, kalibrasyon, test raporu | — |
+| 4 | Panel, kalibrasyon, kabul testi raporu | Tamam (yazılım telefonuyla denendi; sesli ölçüm bekliyor) |
 
 ## Kurulum (Windows, bir kez)
 
@@ -35,9 +35,51 @@ CMPE4638 Introduction to IoT, dönem projesi. Eğitim amaçlı bir prototiptir; 
 | Terminal | Komut | Görevi |
 |---|---|---|
 | 1 | `powershell -ExecutionPolicy Bypass -File scripts\start_broker.ps1` | MQTT broker (TLS) |
-| 2 | `python -m hub` | Karar mantığı; kayıtları `results/stentor.db` dosyasına yazar |
-| 3 | `python -m sim.central_alarm` | Merkezi alarm: `a` başlatır (test sesi çalar), `k` kapatır |
+| 2 | `python -m hub` | Karar mantığı ve panel (http://127.0.0.1:8080); kayıtlar `results/stentor.db` |
+| 3 | `python -m sim.central_alarm` | Merkezi alarm: `a` başlatır (test sesi çalar), `k` kapatır, `t` yalnızca test sesi (kalibrasyon) |
 | 4 | `python -m sim.phone` | Gerçek telefon yokken yazılım telefonu: `o` açık, `e` engelli, `d` bağlantıyı kopar, `b` yeniden bağlan |
+
+Aynı anda yalnızca bir hub ve bir telefon (gerçek ya da yazılım) çalışmalı: aynı MQTT kimliğini kullanırlar ve birbirlerini düşürürler.
+
+## Panel, kalibrasyon ve kabul testi raporu
+
+Panel yalnızca bu bilgisayardan açılır (http://127.0.0.1:8080). Panelde şunlar görünür:
+- hub'ın durumu ve yedek alarmın açık/kapalı olduğu,
+- telefonun son 15 s'de duyduğu seviye, eşik çizgisiyle birlikte,
+- son durum geçişleri.
+
+**Kalibrasyon** (sınıfta her kurulumda, yaklaşık 1 dakika):
+1. Alarm simülatöründe `t` tuşuna bas. Yalnızca test sesi çalar; dijital alarm başlamaz, yedek alarm çalmaz.
+2. Panelde sırayla üç ölçüm al:
+   - **Ortam:** `t` ile ses kapalıyken.
+   - **Açık:** ses açıkken.
+   - **Engelli:** hoparlör ceketle örtülüyken.
+3. **Eşiği kaydet**'e bas. Eşik T = (Açık + Engelli) / 2 olarak hesaplanır.
+   - Fark 6 dB'den azsa ya da ölçümler tutarsızsa eşik kaydedilmez.
+   - Kaydedilen eşik `results/calibration.json` dosyasına yazılır ve hub yeniden başlayınca kullanılır.
+
+**Kabul testi kaydı:**
+1. Panelde senaryoyu seç, bir not yaz ve **Başlat**'a bas.
+2. Deney sırasında olay anlarını işaretle (ör. "Engel kondu", "Engel kalktı").
+3. **Bitir**'e bas.
+
+Rapor her koşu için şunları kayıttan otomatik hesaplar:
+- durum geçişleri,
+- yedek alarmın kaç kez açıldığı (S1 ve S2'de bu sayı yanlış alarm sayısıdır),
+- her işaretten sonraki tetikleme ya da toparlanma süresi,
+- telefonun komutu onaylama (ack) süresi,
+- senaryonun beklenen davranışının kayıtta görülüp görülmediği.
+
+Markdown sürümü için: `python -m hub.report` (çıktı: `results/report.md`).
+
+## Kabul senaryoları: doğrulama durumu
+
+| Senaryo | Yazılım testi (pytest / JUnit) | Gerçek cihaz |
+|---|---|---|
+| S1 Ortam gürültüsü | Geçti | Kütüphanede ~30 s, alarm kapalı: yanlış tetikleme yok. Yalnızca bir gözlem; raporlu koşu değil |
+| S2–S7 Akustik senaryolar | Geçti (sentetik çerçeveler + yazılım telefonu) | **Doğrulanmadı** (sesli ortam gerekiyor) |
+| S8 Bağlantı kopması | Geçti | LWT ve yeniden bağlanma USB üzerinden doğrulandı. Alarm aktifken kopma (5 s fail-safe) **doğrulanmadı** |
+| S9 Geçersiz kimlik | Geçti (pytest ve JUnit, gerçek broker) | Telefondan ayrıca denenmedi |
 
 ## Android uygulaması (`android/`)
 
