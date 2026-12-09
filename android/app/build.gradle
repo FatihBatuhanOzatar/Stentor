@@ -1,0 +1,60 @@
+plugins {
+    id 'com.android.application'
+}
+
+// ---------------------------------------------------------------------------------------------
+// Sırlar kaynak kodda DEĞİL: derleme sırasında depo kökündeki .env (git'e girmez) ve certs/ca.crt
+// okunur ve otomatik üretilen BuildConfig sınıfına yazılır. BuildConfig yalnızca build/ klasöründe
+// (git'e girmez) ve APK'nın içinde bulunur.
+// ---------------------------------------------------------------------------------------------
+def repoRoot = rootProject.file('..')
+def env = [:]
+def envFile = new File(repoRoot, '.env')
+if (envFile.exists()) {
+    envFile.eachLine { line ->
+        line = line.trim()
+        if (line && !line.startsWith('#') && line.contains('=')) {
+            def parts = line.split('=', 2)
+            env[parts[0].trim()] = parts[1].trim()
+        }
+    }
+}
+def caFile = new File(repoRoot, 'certs/ca.crt')
+if (!env.STENTOR_PHONE1_PASSWORD || !caFile.exists()) {
+    throw new GradleException('Önce depo kökünde scripts\\make_certs.ps1 ve scripts\\make_credentials.ps1 çalıştırın.')
+}
+def caPem = caFile.text.replace('\r', '').replace('\n', '\\n')
+
+android {
+    namespace 'com.stentor.zone'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.stentor.zone'
+        minSdk 24          // UNPROCESSED ses kaynağı API 24 ile geldi
+        targetSdk 35
+        versionCode 1
+        versionName '0.3-faz3'
+        buildConfigField 'String', 'MQTT_USER', '"phone1"'
+        buildConfigField 'String', 'MQTT_PASSWORD', "\"${env.STENTOR_PHONE1_PASSWORD}\""
+        buildConfigField 'String', 'CA_PEM', "\"${caPem}\""
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // Saf Java MQTT istemcisi (eski org.eclipse.paho.android.service DEĞİL).
+    implementation 'org.eclipse.paho:org.eclipse.paho.client.mqttv3:1.2.5'
+
+    testImplementation 'junit:junit:4.13.2'
+    // Android'in org.json'u bilgisayardaki testlerde yalnızca boş bir taslaktır; testlerde gerçeği kullanılır.
+    testImplementation 'org.json:json:20240303'
+}

@@ -13,7 +13,7 @@ CMPE4638 Introduction to IoT, dönem projesi. Eğitim amaçlı bir prototiptir; 
 | 0 | Akustik fizibilite (`phase0/`) | Tamam. Ölçümler: `phase0/measurements/` |
 | 1 | Güvenli broker: TLS, şifre, ACL, güvenlik testleri | Tamam |
 | 2 | Hub: durum makinesi, SQLite, alarm simülatörü, yazılım telefonu | Tamam (yalnızca yazılım testleri) |
-| 3 | Android uygulaması (Java) | — |
+| 3 | Android uygulaması (Java, `android/`) | Kod ve JVM testleri tamam; gerçek cihaz denemesi bekliyor |
 | 4 | Panel, kalibrasyon, test raporu | — |
 
 ## Kurulum (Windows, bir kez)
@@ -38,6 +38,29 @@ CMPE4638 Introduction to IoT, dönem projesi. Eğitim amaçlı bir prototiptir; 
 | 2 | `python -m hub` | Karar mantığı; kayıtları `results/stentor.db` dosyasına yazar |
 | 3 | `python -m sim.central_alarm` | Merkezi alarm: `a` başlatır (test sesi çalar), `k` kapatır |
 | 4 | `python -m sim.phone` | Gerçek telefon yokken yazılım telefonu: `o` açık, `e` engelli, `d` bağlantıyı kopar, `b` yeniden bağlan |
+
+## Android uygulaması (`android/`)
+
+**Derleme ve kurulum:**
+- `cd android; .\gradlew.bat assembleDebug` komutu APK'yı derler. Derleme, depo kökündeki `.env` ve `certs/ca.crt` dosyalarını okur; bu iki dosya yoksa derleme durur.
+- Telefonun MQTT şifresi ve CA sertifikası derleme sırasında APK'nın içine gömülür. Kaynak kodda ve git'te yer almazlar.
+- Bu yüzden APK'yı kimseyle paylaşma.
+- Kurulum: `adb install -r android\app\build\outputs\apk\debug\app-debug.apk`
+- JVM testleri: `.\gradlew.bat testDebugUnitTest`. TLS testleri, broker çalışıyorsa gerçek broker'a bağlanır.
+
+**Bağlantı seçenekleri:**
+
+| Yol | Uygulamaya yazılacak adres | Gerekenler |
+|---|---|---|
+| Telefon hotspot'u (asıl senaryo) | PC'nin IP'si (`ipconfig` → Wi-Fi IPv4) | Güvenlik duvarında 8883 açık |
+| USB (B planı) | `127.0.0.1` | `adb reverse tcp:8883 tcp:8883` |
+
+Telefon, sunucu sertifikasında IP'ye değil `stentor-hub` adına bakar. Bu yüzden hotspot PC'ye farklı bir IP verse de TLS doğrulaması bozulmaz.
+
+**Telefon ne yapar?**
+- Her 50 ms'de mikrofonu ölçer ve yalnızca skaler değerleri gönderir.
+- Hub'ın komutuyla yedek alarmı çalar. Yedek alarm "1 s çal → 0,6 s sus → 0,6 s dinle" döngüsüyle çalar; dinleme dışındaki çerçeveler `valid=false` olarak işaretlenir.
+- **Fail-safe:** Alarm aktifken hub'la bağlantı koparsa telefon 5 s bekler, sonra yedek alarmı kendisi açar.
 
 ## Hub nasıl karar verir?
 
