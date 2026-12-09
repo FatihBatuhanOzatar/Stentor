@@ -1,0 +1,20 @@
+# Sirlar (Faz 1 ve sonrasi): asla commit edilmez
+.env
+certs/
+*.key
+*.pem
+passwd
+
+# Derleme ciktilari
+.gradle/
+build/
+local.properties
+*.apk
+.idea/
+*.iml
+__pycache__/
+.pytest_cache/
+
+# Uretilen ses ve olcum dosyalari
+phase0/pc/out/
+results/

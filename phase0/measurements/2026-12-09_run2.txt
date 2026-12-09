@@ -1,0 +1,21 @@
+STENTOR FAZ 0 — Ölçüm 2 (2026-12-09, gerçek cihaz)
+Açık/Engelli, ton kesintisiz çalarken arka arkaya ölçüldü. Engel: laptop gövdesi ceketle sıkıca sarıldı.
+Not: "UNP:Adım" satırı geçersiz (yalnızca 5 s, sabit ton sırasında yanlışlıkla seçilmiş). Geçerli adım sonucu: Ölçüm 1 (11.8 dB).
+
+STENTOR FAZ 0 — Xiaomi 25053PC47G · Android 16 (API 36) · UNPROCESSED destekli
+Tonlar 2430+3570 Hz · yedek 1000 Hz · çerçeve 50 ms · imza eşiği SNR 10 dB
+Efektler UNP: AGC=yok NS=kapalı AEC=kapalı
+
+kaynak:etiket      n   minL med [p10 .. p90]  minSNR med [p10 .. p90]  imza% clip%
+UNP:Adım         100  -73.2 [ -75.0 ..  -71.5]   43.1 [  40.8 ..   45.5] 100.0   0.0
+UNP:Açık         408  -71.5 [ -73.3 ..  -69.6]   44.6 [  41.4 ..   47.6] 100.0   0.0
+UNP:Engelli      407  -87.4 [ -88.2 ..  -86.0]   29.4 [  26.9 ..   31.9] 100.0   0.0
+Ayrım UNP (Açık − Engelli): minL 15.9 dB · minSNR 15.2 dB
+Adım UNP: ölçülen fark (p75 − p25 minL) = 1.2 dB
+
+KİLİTLENEN PARAMETRELER (Ölçüm 1 + 2'den)
+- Mikrofon kaynağı: UNPROCESSED (AGC yok; 12 dB adım 11.8 dB ölçüldü)
+- İmza (algılama) eşiği: SNR >= 15 dB (Ortam/Konuşma p90 <= 3.1 dB; ton açıkken p10 >= 41 dB)
+- Yeterlilik eşiği: kalibrasyonla = (Açık medyan + Engelli medyan) / 2 → bugün -79.5 dBFS
+  Histerezis ±2 dB: T_hi = -77.5, T_lo = -81.5 (Açık p10 -73.3 ve Engelli p90 -86.0 ile ~4 dB pay)
+- Kendini duyma koruma süresi: 600 ms (en kötü t_own 500 ms + 100 ms)

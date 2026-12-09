@@ -1,0 +1,23 @@
+# Stentor erişim listesi (en az yetki ilkesi).
+# Her kullanıcı yalnızca işi için gereken konulara yazar ve okur. Burada olmayan her şey yasaktır.
+
+# Merkezi alarm simülatörü: yalnızca alarm durumunu ve kendi canlılık durumunu yayınlar.
+user alarm
+topic write stentor/alarm/state
+topic write stentor/alarm/status
+
+# Hub (uygulama): her şeyi okur; yalnızca bölge komutunu ve kendi durumunu yazar.
+user hub
+topic read stentor/#
+topic write stentor/zone1/cmd
+topic write stentor/hub/status
+
+# Telefon (Bölge-1): ölçüm, onay ve kendi durumunu yazar; alarm durumunu, komutunu ve hub durumunu okur.
+# Alarm durumunu YAZAMAZ: telefon "alarm kapandı" diyemez.
+user phone1
+topic write stentor/zone1/telemetry
+topic write stentor/zone1/ack
+topic write stentor/zone1/status
+topic read stentor/alarm/state
+topic read stentor/zone1/cmd
+topic read stentor/hub/status
