@@ -24,6 +24,28 @@ play a local backup alarm.
 | Action | Hub publishes a backup-alarm command; the phone plays it and acknowledges. The dashboard shows the state |
 | Security | TLS, per-device random passwords, no anonymous access, ACL, secrets kept out of Git |
 
+## Why verify instead of always sounding the backup
+
+- **It fails safe.** The backup stays silent only when there is measured evidence that the central alarm
+  is audible in the room. No data, a lost link, or no confirmation within 5 s all turn it on.
+- **The evidence is the value.** Conventional systems supervise the speaker wiring, not whether sound
+  reaches each room. Stentor turns "alarm sent" into "alarm heard" and logs it per zone with timestamps,
+  so a dead zone becomes something that can be found and repaired. An always-on backup would hide it.
+- **Dead zones change.** New machines, shelving or a closed door can mask an alarm that was audible at
+  commissioning. Each frame is compared with the current noise floor, so masking by new noise is caught
+  live, and a new obstruction shows up at the next alarm or alarm test.
+- **Many uncoordinated sirens hurt.** Extra sound everywhere reduces the intelligibility of evacuation
+  announcements. The backup plays only where it is needed.
+
+Use cases: automated per-room audibility checks during routine alarm tests (schools, factories,
+hospitals), noisy workplaces where machinery masks the alarm, and non-audible local actions (light,
+vibration, notification) for hearing-impaired occupants on the same pipeline.
+
+**Closed loop.** The central siren changes the room, the phone measures the room, the hub decides, the
+phone's backup changes the room again, and the hub keeps measuring and withdraws the backup once the
+siren is heard again. No person is in the loop. The phone acknowledges each command, and its own backup
+sound, which its microphone also hears, is excluded from the decision.
+
 ## Why MQTT
 
 - **Publish/subscribe:** the alarm, hub and phone never address each other directly, so each part can be
@@ -134,11 +156,18 @@ connected to 8883. Android JVM tests: `cd android; .\gradlew.bat testDebugUnitTe
 | Scenario | Software tests | Real phone |
 |---|---|---|
 | S1 noise while alarm off, no false trigger | pass | **pass**: 30 s of speech and clapping, 602 frames, 0 signature frames, 0 transitions |
-| S2–S7 acoustic scenarios | pass | **not yet verified** |
+| S2 alarm audible, backup stays off | pass | **pass**: COVERED 4.1 s after the alarm started (siren onset included) |
+| S3 alarm inaudible from the start | pass | not yet verified |
+| S4 obstruction during the alarm | pass | **pass**: laptop wrapped in a coat, FAILOVER after ~1.5 s, phone ack 113 ms |
+| S5 obstruction removed | pass | **pass**: backed off to COVERED automatically, ack 66 ms |
+| S6 alarm stopped while backup plays | pass | **pass**: backup off on alarm stop, acks 60–95 ms (3 runs) |
+| S7 backup does not fool the sensor | pass | **pass**: 192 of 265 FAILOVER frames marked invalid by the duty cycle; the valid ones stayed below the threshold while covered; no oscillation |
 | S8 link loss | pass | LWT and reconnect verified over USB; fail-safe during an active alarm not yet verified |
 | S9 invalid credentials | pass (pytest, JUnit, real broker) | not tried from the phone |
 
-The phone connected to the PC over its own hotspot with TLS 1.3.
+S2, S4, S5 and S7 were verified together in one run on 2026-12-10, indoors, with the phone on its own
+hotspot (TLS 1.3). Calibration for that setup: ambient −118.6 dBFS, open −63.6 dBFS, laptop wrapped
+−77.3 dBFS, separation 13.7 dB, threshold −70.5 dBFS.
 
 Field findings that changed the design:
 
@@ -149,7 +178,11 @@ Field findings that changed the design:
 2. **The obstacle must fully enclose the laptop.** The speakers sit under and beside the body. A coat
    laid loosely on top reduced the level by only 2–7 dB; wrapping the whole laptop tightly gave 15.9 dB
    in Phase 0. The dashboard's calibration refuses less than 6 dB and says what to change.
-3. **The setup must not move after calibration.** A few centimetres shift the level into the hysteresis
-   band, and the hub then fails safe after 5 s.
+3. **Calibrate per installation.** A threshold carried over from another setup let a wrapped laptop
+   still count as audible; after calibrating in place the same coat triggered the backup. Once
+   calibrated, the setup must not move: a few centimetres shift the level into the hysteresis band.
+4. **Recovery is deliberately slower than failover.** While the backup plays, the phone listens only in
+   0.6 s windows and the hub needs 0.8 s of good evidence. In the verified run, the backup stopped about
+   5 s after the level began to rise again. Stopping late is the safe direction.
 
 Phase 0 feasibility measurements are in `phase0/`.
