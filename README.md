@@ -1,7 +1,7 @@
 # Stentor
 
 **Closed-loop digital–acoustic verification with local failover for alarm dead zones.**
-CMPE4638 Introduction to IoT term project. Educational prototype, not a certified life-safety system.
+Educational prototype, not a certified life-safety system.
 
 A central alarm can be "on" digitally and still be inaudible in some room. Stentor puts a phone in that
 room as a sensor: it listens for the alarm's acoustic signature and reports scalar measurements over MQTT.
