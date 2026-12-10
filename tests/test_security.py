@@ -79,3 +79,8 @@ def test_passwords_are_long_random_and_distinct(env):
     passwords = [env[k] for k in ("STENTOR_HUB_PASSWORD", "STENTOR_ALARM_PASSWORD", "STENTOR_PHONE1_PASSWORD")]
     assert all(len(p) >= 20 for p in passwords)
     assert len(set(passwords)) == len(passwords)  # her kullanıcının şifresi farklı
+
+
+def test_tests_run_on_isolated_broker_port(env):
+    # Test trafiği gerçek sistemin portuna (8883) gitmez; telefon test komutlarını göremez.
+    assert env["STENTOR_BROKER_PORT"] == "18883" and env["STENTOR_BROKER_HOST"] == "127.0.0.1"

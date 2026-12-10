@@ -1,4 +1,9 @@
-"""Testlerin ortak parçaları: broker'ı gerekirse başlatma ve MQTT bağlantı yardımcıları."""
+"""Testlerin ortak parçaları: ayrı bir test broker'ı ve MQTT bağlantı yardımcıları.
+
+Testler GERÇEK sistemin broker'ını (8883) asla kullanmaz. Kendi broker'larını aynı yapılandırmayla
+(TLS, şifre, ACL) ama yalnızca 127.0.0.1:18883'te başlatırlar. Telefon 8883'e bağlandığı için
+test mesajları (ör. "yedek alarmı aç") gerçek telefona hiçbir şekilde ulaşamaz.
+"""
 import os
 import socket
 import subprocess
@@ -12,7 +17,10 @@ from hub.config import ROOT, load_env
 
 MOSQUITTO = r"C:\Program Files\mosquitto\mosquitto.exe"
 CA_FILE = os.path.join(ROOT, "certs", "ca.crt")
-TLS_PORT = 8883
+TLS_PORT = 18883
+# Hub, simülatörler ve yazılım telefonu load_env() üzerinden bu portu kullanır.
+os.environ["STENTOR_BROKER_PORT"] = str(TLS_PORT)
+os.environ["STENTOR_BROKER_HOST"] = "127.0.0.1"
 
 
 def port_open(port):
@@ -25,23 +33,29 @@ def port_open(port):
 
 
 @pytest.fixture(scope="session")
-def env():
-    """Broker çalışmıyorsa depo yapılandırmasıyla başlatır; .env değerlerini döndürür."""
-    proc = None
-    if not port_open(TLS_PORT):
-        proc = subprocess.Popen([MOSQUITTO, "-c", "broker/mosquitto.conf"], cwd=ROOT,
-                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        for _ in range(50):
-            if port_open(TLS_PORT):
-                break
-            time.sleep(0.1)
-        else:
-            proc.kill()
-            pytest.fail("Broker başlamadı (yapılandırma hatası olabilir: scripts\\start_broker.ps1 ile dene).")
+def env(tmp_path_factory):
+    """Test broker'ını başlatır: broker/mosquitto.conf'un aynısı, yalnızca dinleyici 127.0.0.1:18883."""
+    if port_open(TLS_PORT):
+        pytest.fail(f"{TLS_PORT} portu dolu: önceki bir test broker'ı açık kalmış olabilir.")
+    with open(os.path.join(ROOT, "broker", "mosquitto.conf"), encoding="utf-8") as f:
+        conf = f.read()
+    assert "\nlistener 8883\n" in conf
+    conf = conf.replace("\nlistener 8883\n", f"\nlistener {TLS_PORT} 127.0.0.1\n")
+    conf_path = tmp_path_factory.mktemp("broker") / "test.conf"
+    conf_path.write_text(conf, encoding="utf-8")
+    # cwd=ROOT: yapılandırmadaki göreli yollar (certs/, broker/passwd, broker/acl) aynen çalışır
+    proc = subprocess.Popen([MOSQUITTO, "-c", str(conf_path)], cwd=ROOT,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for _ in range(50):
+        if port_open(TLS_PORT):
+            break
+        time.sleep(0.1)
+    else:
+        proc.kill()
+        pytest.fail("Test broker'ı başlamadı (yapılandırma hatası olabilir: scripts\\start_broker.ps1 ile dene).")
     yield load_env()
-    if proc:
-        proc.terminate()
-        proc.wait(timeout=5)
+    proc.terminate()
+    proc.wait(timeout=5)
 
 
 def new_client(username=None, password=None, ca_file=CA_FILE, tls=True):

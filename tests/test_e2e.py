@@ -91,7 +91,7 @@ def test_e2e_s3_blocked_from_alarm_start(system):
     phone.level = BLOCKED_DB
     time.sleep(0.5)
     alarm.start()
-    wait_until(lambda: phone.backup, 4)
+    wait_until(lambda: phone.backup, 7)    # doğrulama süresi 5 s
     assert hub.fsm.state == FAILOVER
 
 

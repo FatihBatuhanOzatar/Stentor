@@ -91,16 +91,26 @@ def test_s3_insufficient_from_start_triggers_failover():
     r = Run()
     r.frames(1, level=BLOCKED_DB)
     r.alarm(True)
-    r.frames(4, level=BLOCKED_DB)
+    r.frames(6, level=BLOCKED_DB)
     assert r.state == FAILOVER and r.fsm.backup
-    assert r.entered(FAILOVER) - 1.0 <= 1.7     # 30 kötü çerçeve ≈ 1,5 s (+ medyan gecikmesi)
+    assert abs(r.entered(FAILOVER) - 1.0 - VERIFY_TIMEOUT_S) <= 0.1   # doğrulama süresi dolunca
+
+
+def test_s2_late_siren_onset_does_not_trigger_backup():
+    # Sahada bulundu: alarm mesajı anında gelir, laptop'un sesi ~2 s sonra başlar.
+    r = Run()
+    r.frames(1, level=-110.0, snr=0.0)
+    r.alarm(True)
+    r.frames(2, level=-110.0, snr=0.0)          # ses henüz başlamadı: imza yok
+    r.frames(3)                                 # siren duyuluyor
+    assert r.state == COVERED and r.backup_turned_on == 0
 
 
 def test_s3_no_evidence_at_all_fails_over_after_verify_timeout():
     r = Run()
     r.frames(1, level=-50.0, snr=2.0)
     r.alarm(True)
-    r.frames(5, level=-79.5)                    # tam eşik üstünde: ne iyi ne kötü (kararsız bölge)
+    r.frames(7, level=-79.5)                    # tam eşik üstünde: ne iyi ne kötü (kararsız bölge)
     assert r.state == FAILOVER
     assert abs(r.entered(FAILOVER) - 1.0 - VERIFY_TIMEOUT_S) <= 0.1
 
@@ -143,7 +153,7 @@ def test_s5_signal_returns_while_backup_plays_recovers_automatically():
 def test_s6_central_alarm_off_during_failover_returns_to_idle():
     r = Run()
     r.alarm(True)
-    r.frames(4, level=BLOCKED_DB)
+    r.frames(6, level=BLOCKED_DB)               # doğrulama süresi (5 s) dolar → FAILOVER
     assert r.state == FAILOVER
     r.alarm(False)
     assert r.state == IDLE and not r.fsm.backup
@@ -152,7 +162,7 @@ def test_s6_central_alarm_off_during_failover_returns_to_idle():
 def test_s7_own_backup_sound_cannot_fake_recovery():
     r = Run()
     r.alarm(True)
-    r.frames(4, level=BLOCKED_DB)
+    r.frames(6, level=BLOCKED_DB)               # doğrulama süresi (5 s) dolar → FAILOVER
     assert r.state == FAILOVER
     r.frames(5, level=-40.0, valid=False)        # kendi yedek alarmı çok yüksek ama valid=false
     assert r.state == FAILOVER

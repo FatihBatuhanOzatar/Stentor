@@ -31,9 +31,12 @@ DEFAULT_THRESHOLD_DB = -79.5  # yeterlilik eşiği T (sınıfta kalibrasyonla g�
 HYSTERESIS_DB = 2.0           # "iyi" ≥ T+2, "kötü" < T−2; arası kararsız bölge (aç-kapa salınımı olmaz)
 MEDIAN_FRAMES = 5             # tek çerçevelik sıçramaları eleyen medyan penceresi
 GOOD_TO_COVER = 20            # VERIFYING → COVERED: art arda 20 iyi çerçeve (1 s)
-BAD_TO_FAIL = 30              # VERIFYING/COVERED → FAILOVER: art arda 30 kötü çerçeve (1,5 s)
+BAD_TO_FAIL = 30              # COVERED → FAILOVER: art arda 30 kötü çerçeve (1,5 s)
 GOOD_TO_RECOVER = 16          # FAILOVER → COVERED: 16 iyi çerçeve (en az 2 dinleme penceresi)
-VERIFY_TIMEOUT_S = 3.0        # alarm başladıktan sonra bu sürede doğrulanamazsa → FAILOVER
+# VERIFYING'de "kötü çerçeve" kuralı uygulanmaz: dijital alarm mesajı anında gelir ama sirenin sesi
+# geç başlar (sahada laptop'ta ~1,5–2 s ölçüldü) ve doğrulama ~1 s daha sürer. Bu sürede
+# doğrulanamazsa → FAILOVER. Bedeli: baştan yetersiz erişimde (S3) yedek alarm ~5 s sonra açılır.
+VERIFY_TIMEOUT_S = 5.0
 STALE_S = 3.0                 # bu kadar süre telemetri gelmezse → NO_DATA
 NO_SIGNAL_DB = -200.0         # imza yokken kullanılan seviye ("hiç duyulmuyor")
 
@@ -104,7 +107,7 @@ class ZoneFsm:
 
         if self.state == VERIFYING and self._good >= GOOD_TO_COVER:
             return self._go(COVERED, "sinyal yeterli", now)
-        if self.state in (VERIFYING, COVERED) and self._bad >= BAD_TO_FAIL:
+        if self.state == COVERED and self._bad >= BAD_TO_FAIL:
             return self._go(FAILOVER, "sinyal yetersiz (akustik kör nokta)", now)
         if self.state == FAILOVER and self._good >= GOOD_TO_RECOVER:
             return self._go(COVERED, "sinyal geri geldi", now)

@@ -1,134 +1,147 @@
 # Stentor
 
-**Closed-Loop Digital–Acoustic Verification and Local Failover for Alarm Dead Zones**
-CMPE4638 Introduction to IoT, dönem projesi. Eğitim amaçlı bir prototiptir; sertifikalı bir yangın veya can güvenliği sistemi değildir.
+**Closed-loop digital–acoustic verification with local failover for alarm dead zones.**
+CMPE4638 Introduction to IoT term project. Educational prototype, not a certified life-safety system.
 
-- **PC:** Merkezi alarmı simüle eder (test sesi) ve MQTT broker'ı, uygulamayı ve paneli çalıştırır.
-- **Android telefon:** Hedef bölgede durur. Test sesinin yeterince güçlü ulaşıp ulaşmadığını ölçer; ulaşmıyorsa yerel yedek alarmı çalar.
+A central alarm can be "on" digitally and still be inaudible in some room. Stentor puts a phone in that
+room as a sensor: it listens for the alarm's acoustic signature and reports scalar measurements over MQTT.
+A hub decides whether the sound actually reaches the room. If it does not, the hub commands the phone to
+play a local backup alarm.
 
-## Durum
+```
+ central alarm (PC)  ──state──►  MQTT broker (TLS)  ◄──telemetry──  phone (mic sensor)
+   └─ plays 2-tone siren            │       ▲                         ▲   └─ backup alarm
+                                    ▼       │ cmd                     │
+                                  hub: store (SQLite) + rule (FSM) ───┘ + web dashboard
+```
 
-| Faz | İçerik | Durum |
-|---|---|---|
-| 0 | Akustik fizibilite (`phase0/`) | Tamam. Ölçümler: `phase0/measurements/` |
-| 1 | Güvenli broker: TLS, şifre, ACL, güvenlik testleri | Tamam |
-| 2 | Hub: durum makinesi, SQLite, alarm simülatörü, yazılım telefonu | Tamam (yalnızca yazılım testleri) |
-| 3 | Android uygulaması (Java, `android/`) | Kod ve JVM testleri tamam; gerçek cihaz denemesi bekliyor |
-| 4 | Panel, kalibrasyon, kabul testi raporu | Tamam (yazılım telefonuyla denendi; sesli ölçüm bekliyor) |
-
-## Kurulum (Windows, bir kez)
-
-1. **Gereksinimler:** Mosquitto (`winget install --id EclipseFoundation.Mosquitto --source winget`), Python 3.12, `python -m pip install -r requirements.txt`. OpenSSL, Git for Windows ile birlikte gelir.
-2. **Sertifikalar:** `powershell -ExecutionPolicy Bypass -File scripts\make_certs.ps1`
-   - Kendi CA'mızı ve broker sertifikasını `certs/` altına üretir.
-   - `certs/ca.key` gizlidir ve bu bilgisayardan çıkmaz.
-3. **Şifreler:** `powershell -ExecutionPolicy Bypass -File scripts\make_credentials.ps1`
-   - `.env` dosyasını rastgele şifrelerle oluşturur.
-   - Bu şifrelerden hash'lenmiş `broker/passwd` dosyasını üretir.
-4. **Broker:** `powershell -ExecutionPolicy Bypass -File scripts\start_broker.ps1`
-   - Yalnızca 8883 portunu açar (TLS). Şifresiz bağlantı ve anonim kullanıcı yoktur.
-5. **Testler:** `python -m pytest -v`
-   - Broker çalışmıyorsa testler onu kendisi başlatır.
-
-## Çalıştırma (her biri ayrı bir terminalde, depo kökünden)
-
-| Terminal | Komut | Görevi |
-|---|---|---|
-| 1 | `powershell -ExecutionPolicy Bypass -File scripts\start_broker.ps1` | MQTT broker (TLS) |
-| 2 | `python -m hub` | Karar mantığı ve panel (http://127.0.0.1:8080); kayıtlar `results/stentor.db` |
-| 3 | `python -m sim.central_alarm` | Merkezi alarm: `a` başlatır (test sesi çalar), `k` kapatır, `t` yalnızca test sesi (kalibrasyon) |
-| 4 | `python -m sim.phone` | Gerçek telefon yokken yazılım telefonu: `o` açık, `e` engelli, `d` bağlantıyı kopar, `b` yeniden bağlan |
-
-Aynı anda yalnızca bir hub ve bir telefon (gerçek ya da yazılım) çalışmalı: aynı MQTT kimliğini kullanırlar ve birbirlerini düşürürler.
-
-## Panel, kalibrasyon ve kabul testi raporu
-
-Panel yalnızca bu bilgisayardan açılır (http://127.0.0.1:8080). Panelde şunlar görünür:
-- hub'ın durumu ve yedek alarmın açık/kapalı olduğu,
-- telefonun son 15 s'de duyduğu seviye, eşik çizgisiyle birlikte,
-- son durum geçişleri.
-
-**Kalibrasyon** (sınıfta her kurulumda, yaklaşık 1 dakika):
-1. Alarm simülatöründe `t` tuşuna bas. Yalnızca test sesi çalar; dijital alarm başlamaz, yedek alarm çalmaz.
-2. Panelde sırayla üç ölçüm al:
-   - **Ortam:** `t` ile ses kapalıyken.
-   - **Açık:** ses açıkken.
-   - **Engelli:** hoparlör ceketle örtülüyken.
-3. **Eşiği kaydet**'e bas. Eşik T = (Açık + Engelli) / 2 olarak hesaplanır.
-   - Fark 6 dB'den azsa ya da ölçümler tutarsızsa eşik kaydedilmez.
-   - Kaydedilen eşik `results/calibration.json` dosyasına yazılır ve hub yeniden başlayınca kullanılır.
-
-**Kabul testi kaydı:**
-1. Panelde senaryoyu seç, bir not yaz ve **Başlat**'a bas.
-2. Deney sırasında olay anlarını işaretle (ör. "Engel kondu", "Engel kalktı").
-3. **Bitir**'e bas.
-
-Rapor her koşu için şunları kayıttan otomatik hesaplar:
-- durum geçişleri,
-- yedek alarmın kaç kez açıldığı (S1 ve S2'de bu sayı yanlış alarm sayısıdır),
-- her işaretten sonraki tetikleme ya da toparlanma süresi,
-- telefonun komutu onaylama (ack) süresi,
-- senaryonun beklenen davranışının kayıtta görülüp görülmediği.
-
-Markdown sürümü için: `python -m hub.report` (çıktı: `results/report.md`).
-
-## Kabul senaryoları: doğrulama durumu
-
-| Senaryo | Yazılım testi (pytest / JUnit) | Gerçek cihaz |
-|---|---|---|
-| S1 Ortam gürültüsü | Geçti | Kütüphanede ~30 s, alarm kapalı: yanlış tetikleme yok. Yalnızca bir gözlem; raporlu koşu değil |
-| S2–S7 Akustik senaryolar | Geçti (sentetik çerçeveler + yazılım telefonu) | **Doğrulanmadı** (sesli ortam gerekiyor) |
-| S8 Bağlantı kopması | Geçti | LWT ve yeniden bağlanma USB üzerinden doğrulandı. Alarm aktifken kopma (5 s fail-safe) **doğrulanmadı** |
-| S9 Geçersiz kimlik | Geçti (pytest ve JUnit, gerçek broker) | Telefondan ayrıca denenmedi |
-
-## Android uygulaması (`android/`)
-
-**Derleme ve kurulum:**
-- `cd android; .\gradlew.bat assembleDebug` komutu APK'yı derler. Derleme, depo kökündeki `.env` ve `certs/ca.crt` dosyalarını okur; bu iki dosya yoksa derleme durur.
-- Telefonun MQTT şifresi ve CA sertifikası derleme sırasında APK'nın içine gömülür. Kaynak kodda ve git'te yer almazlar.
-- Bu yüzden APK'yı kimseyle paylaşma.
-- Kurulum: `adb install -r android\app\build\outputs\apk\debug\app-debug.apk`
-- JVM testleri: `.\gradlew.bat testDebugUnitTest`. TLS testleri, broker çalışıyorsa gerçek broker'a bağlanır.
-
-**Bağlantı seçenekleri:**
-
-| Yol | Uygulamaya yazılacak adres | Gerekenler |
-|---|---|---|
-| Telefon hotspot'u (asıl senaryo) | PC'nin IP'si (`ipconfig` → Wi-Fi IPv4) | Güvenlik duvarında 8883 açık |
-| USB (B planı) | `127.0.0.1` | `adb reverse tcp:8883 tcp:8883` |
-
-Telefon, sunucu sertifikasında IP'ye değil `stentor-hub` adına bakar. Bu yüzden hotspot PC'ye farklı bir IP verse de TLS doğrulaması bozulmaz.
-
-**Telefon ne yapar?**
-- Her 50 ms'de mikrofonu ölçer ve yalnızca skaler değerleri gönderir.
-- Hub'ın komutuyla yedek alarmı çalar. Yedek alarm "1 s çal → 0,6 s sus → 0,6 s dinle" döngüsüyle çalar; dinleme dışındaki çerçeveler `valid=false` olarak işaretlenir.
-- **Fail-safe:** Alarm aktifken hub'la bağlantı koparsa telefon 5 s bekler, sonra yedek alarmı kendisi açar.
-
-## Hub nasıl karar verir?
-
-Hub'ın kararları [hub/fsm.py](hub/fsm.py) dosyasındaki durum makinesinde verilir:
-
-| Durum | Anlamı | Yedek alarm |
-|---|---|---|
-| IDLE | Merkezi alarm kapalı | Kapalı |
-| VERIFYING | Alarm yeni başladı, ses kanıtı bekleniyor (en fazla 3 s) | Kapalı |
-| COVERED | Ses bölgeye yeterince güçlü ulaşıyor | Kapalı |
-| FAILOVER | Ses yetersiz: akustik kör nokta | **Açık** |
-| NO_DATA | Alarm aktif ama telefondan veri gelmiyor (güvenli taraf) | **Açık** |
-
-Karar kuralları:
-
-- **Yeterlilik:** Bir ses çerçevesi iki tonun ikisi de gürültünün en az 15 dB üstündeyse "imza var" sayılır. Yeterlilik, imzanın seviyesine bakar: eşik T, histerezis ±2 dB.
-- **Gürültü süzme:** Kısa sıçramaları 5 çerçevelik medyan ve "art arda N çerçeve" kuralı süzer.
-- **Geçersiz çerçeveler:** `valid=false` çerçeveler (telefon kendi yedek alarmını çalarken) kanıt olarak da yetersizlik olarak da sayılmaz.
-- **Alarmı kapatma:** Alarmı yalnızca merkezi alarmdan gelen açık bir "kapandı" mesajı kapatır. Bağlantı kopması (LWT) NO_DATA'ya götürür; veri geri gelince hub FAILOVER üzerinden ve ancak kanıt varsa COVERED'a döner.
-
-## Güvenlik özeti
-
-| Madde | Nasıl |
+| Course requirement | Implementation |
 |---|---|
-| Şifreli bağlantı | MQTT TLS 1.2+ (8883). İstemciler yalnızca kendi CA'mıza güvenir |
-| Varsayılan şifre yok | Her kullanıcının rastgele, 24 karakterlik ve kendine özgü şifresi var |
-| En az yetki | `broker/acl`: örneğin telefon `stentor/alarm/state` konusuna yazamaz |
-| Sırlar git dışında | `.env`, `certs/`, `broker/passwd` `.gitignore` içinde (bir test bunu doğrular) |
-| Gizlilik | Ham ses telefondan çıkmaz; yalnızca skaler ölçümler gönderilir |
+| IoT device | Android phone (Xiaomi, Android 16), pure Java app in `android/` |
+| Sensor | Microphone. Only scalar features leave the phone; raw audio is never stored or sent |
+| Protocol | MQTT 3.1.1 over TLS (Mosquitto) |
+| Application | Python hub in `hub/`: stores every frame in SQLite and evaluates a state machine |
+| Action | Hub publishes a backup-alarm command; the phone plays it and acknowledges. The dashboard shows the state |
+| Security | TLS, per-device random passwords, no anonymous access, ACL, secrets kept out of Git |
+
+## Why MQTT
+
+- **Publish/subscribe:** the alarm, hub and phone never address each other directly, so each part can be
+  replaced or restarted on its own.
+- **Retained messages:** a phone that reconnects immediately receives the current alarm state and its
+  current command.
+- **Last Will (LWT):** the broker announces when a device drops off. The hub uses this to detect a lost
+  link without inventing a heartbeat protocol.
+- **QoS per topic:** telemetry at 20 Hz uses QoS 0 (a lost frame is replaced 50 ms later). Commands and
+  acknowledgements use QoS 1.
+- **Built-in TLS and username/password** in Mosquitto, which covers the security requirement directly.
+
+HTTP polling would add latency and has no LWT. BLE would tie the hub to radio range and needs its own
+pairing and security setup.
+
+## Topics
+
+| Topic | Direction | Notes |
+|---|---|---|
+| `stentor/alarm/state` | alarm → all | retained `{active, session, ts}` |
+| `stentor/zone1/telemetry` | phone → hub | `{seq, ts, l1, l2, snr1, snr2, clip, valid, backup}` |
+| `stentor/zone1/cmd` | hub → phone | retained `{backup, session, cmd_id, reason, ts}` |
+| `stentor/zone1/ack` | phone → hub | `{cmd_id, backup, ts}`: playback started or stopped |
+| `stentor/{alarm,hub,zone1}/status` | each client | retained `online` / LWT `offline` |
+
+Payloads are validated against a fixed schema (exact keys and types, 512-byte limit) in `hub/messages.py`.
+
+## Decision logic
+
+The phone computes, every 50 ms, the level of two tones (2430 Hz and 3570 Hz) with a Goertzel filter. A
+frame carries the alarm signature only if both tones are at least 15 dB above the local noise floor, so
+speech and clapping do not count. The hub (`hub/fsm.py`) runs this state machine:
+
+| State | Meaning | Backup alarm |
+|---|---|---|
+| IDLE | Central alarm off | off |
+| VERIFYING | Alarm just started; waiting up to 5 s for acoustic evidence | off |
+| COVERED | The siren reaches the room | off |
+| FAILOVER | The siren does not reach the room (dead zone) | **on** |
+| NO_DATA | Alarm on but no telemetry from the phone | **on** (fail-safe) |
+
+- **Threshold** T comes from a 3-point calibration (ambient, open, obstructed), placed at the midpoint
+  of the open and obstructed levels. A ±2 dB hysteresis band, a 5-frame median and consecutive-frame
+  counts prevent flapping.
+- **Self-hearing:** while the backup plays, the phone cycles 1 s play / 0.6 s guard / 0.6 s listen. Frames
+  outside the listen window are `valid=false`: they are neither evidence nor insufficiency.
+- **Only an explicit `active:false` ends an alarm.** A dropped link leads to NO_DATA, never to IDLE.
+- **Phone-side fail-safe:** if the phone loses the hub while the alarm is active, it turns the backup
+  on by itself after 5 s.
+
+## Setup (Windows, once)
+
+1. Install Mosquitto (`winget install --id EclipseFoundation.Mosquitto --source winget`) and Python 3.12,
+   then run `python -m pip install -r requirements.txt`. OpenSSL ships with Git for Windows.
+2. Generate a private CA and the broker certificate (SAN `stentor-hub`, `localhost`, `127.0.0.1`) into `certs/`:
+   `powershell -ExecutionPolicy Bypass -File scripts\make_certs.ps1`
+3. Generate random passwords into `.env` and the hashed `broker/passwd`:
+   `powershell -ExecutionPolicy Bypass -File scripts\make_credentials.ps1`
+4. Build and install the Android app (reads `.env` and `certs/ca.crt` at build time):
+   `cd android; .\gradlew.bat assembleDebug; adb install -r app\build\outputs\apk\debug\app-debug.apk`
+
+## Run
+
+Run each command in its own terminal from the repository root:
+
+| Command | Role |
+|---|---|
+| `powershell -ExecutionPolicy Bypass -File scripts\start_broker.ps1` | MQTT broker, TLS on port 8883 only |
+| `python -m hub` | Hub and dashboard at http://127.0.0.1:8080. Data goes to `results/stentor.db` |
+| `python -m sim.central_alarm` | Central alarm: `a` start, `k` stop, `t` test tone only (for calibration) |
+| `python -m sim.phone` | Optional software phone when no real phone is available |
+
+On the phone, start the app, enter the PC's IP on the phone hotspot (or `127.0.0.1` with
+`adb reverse tcp:8883 tcp:8883` over USB) and press Start. The PC firewall must allow inbound 8883. The
+phone validates the server certificate against the private CA and the name `stentor-hub`, so the
+hotspot IP may change freely.
+
+Calibrate once per setup in the dashboard: Ambient, Open (test tone on), Obstructed (test tone on, phone
+covered), then Save. The threshold is stored in `results/calibration.json`. Acceptance runs can be
+recorded in the dashboard; `python -m hub.report` writes a summary to `results/report.md`.
+
+## Security
+
+| Item | How |
+|---|---|
+| Encryption | TLS 1.2+ on 8883. Clients trust only the project CA. No plaintext listener |
+| No default credentials | Each client has its own random 24-character password. Anonymous access is disabled |
+| Least privilege | `broker/acl`: e.g. the phone cannot publish `stentor/alarm/state` |
+| Secrets out of Git | `.env`, `certs/`, `broker/passwd`, keys are git-ignored; a test checks this. The app gets its password at build time |
+| Privacy | No raw audio is stored or transmitted, only scalar features |
+
+## Tests
+
+`python -m pytest` runs 66 tests: state machine, message schema, calibration, report, dashboard API,
+broker security (wrong password, anonymous, plaintext, untrusted CA, ACL) and end-to-end runs with the
+software phone. The tests start their own broker on `127.0.0.1:18883`, so they never reach a real phone
+connected to 8883. Android JVM tests: `cd android; .\gradlew.bat testDebugUnitTest`.
+
+## Verification status
+
+| Scenario | Software tests | Real phone |
+|---|---|---|
+| S1 noise while alarm off, no false trigger | pass | **pass**: 30 s of speech and clapping, 602 frames, 0 signature frames, 0 transitions |
+| S2–S7 acoustic scenarios | pass | **not yet verified** |
+| S8 link loss | pass | LWT and reconnect verified over USB; fail-safe during an active alarm not yet verified |
+| S9 invalid credentials | pass (pytest, JUnit, real broker) | not tried from the phone |
+
+The phone connected to the PC over its own hotspot with TLS 1.3.
+
+Field findings that changed the design:
+
+1. **The siren starts late.** The digital alarm message arrives at once but the laptop's audio begins
+   about 1.5–2 s later. The hub used to declare FAILOVER after 1.5 s of missing signal, before the sound
+   had started. VERIFYING now fails over only after a 5 s timeout
+   (`test_s2_late_siren_onset_does_not_trigger_backup`).
+2. **Covering the laptop speaker is a weak obstacle.** It reduced the level by only 2–7 dB. Covering the
+   phone gave 16 dB, so the obstruction is placed at the receiver.
+3. **The setup must not move after calibration.** A few centimetres shift the level into the hysteresis
+   band, and the hub then fails safe after 5 s.
+
+Phase 0 feasibility measurements are in `phase0/`.
