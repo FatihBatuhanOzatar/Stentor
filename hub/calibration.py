@@ -5,7 +5,7 @@ Dijital alarm kapalı kaldığı için hub IDLE'da kalır ve telefon yedek alarm
 
   Ortam   (ton kapalı)       : imza oranı düşük olmalı → ortam sesi tonla karışmıyor mu?
   Açık    (ton açık)         : imza neredeyse her çerçevede olmalı → seviye medyanı
-  Engelli (ton açık, örtülü) : seviye medyanı
+  Engelli (ton açık, laptop montla sarılı) : seviye medyanı
   Eşik T = (Açık + Engelli) / 2   (Faz 0'da elle yaptığımız hesabın aynısı)
 
 Seviye olarak iki tondan zayıfının ham seviyesi (min(l1, l2)) kullanılır; imza olmasa bile
@@ -61,12 +61,16 @@ class Calibration:
         if not open_ or not blocked:
             return None, ["Önce 'Açık' ve 'Engelli' ölçülmeli."]
         if open_["detect"] < MIN_OPEN_DETECT:
-            problems.append(f"Açık ölçümde imza oranı düşük (%{open_['detect'] * 100:.0f}); ton çalıyor muydu?")
+            problems.append(f"Açık ölçümde imza oranı düşük (%{open_['detect'] * 100:.0f}). "
+                            "Test sesi çalarken 2. Açık'ı tekrarla (ALARM penceresinde t).")
         separation = open_["level"] - blocked["level"]
         if separation < MIN_SEPARATION_DB:
-            problems.append(f"Açık ile Engelli arasındaki fark {separation:.1f} dB; en az {MIN_SEPARATION_DB:.0f} dB gerekli.")
+            problems.append(f"Açık ile Engelli arasındaki fark {separation:.1f} dB; en az {MIN_SEPARATION_DB:.0f} dB gerekli. "
+                            "Montu laptopun altını ve yanlarını da kapatacak şekilde daha sıkı sar, "
+                            "telefonu laptopa biraz yaklaştır; sonra 2 ve 3'ü tekrarla.")
         if ambient and ambient["detect"] > MAX_AMBIENT_DETECT:
-            problems.append(f"Ortamda imza oranı %{ambient['detect'] * 100:.0f}; ton kapalı mıydı?")
+            problems.append(f"Ortamda imza oranı %{ambient['detect'] * 100:.0f}. "
+                            "Test sesi kapalıyken 1. Ortam'ı tekrarla.")
         if problems:
             return None, problems
         return round((open_["level"] + blocked["level"]) / 2, 1), []

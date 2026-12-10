@@ -18,6 +18,7 @@
   h1 { font-size:18px; margin:0; } h2 { font-size:14px; margin:0 0 10px; color:var(--muted); font-weight:600; }
   .wide { grid-column:1 / -1; }
   #state { font-size:30px; font-weight:700; padding:14px; border-radius:8px; color:#fff; text-align:center; }
+  #plain { text-align:center; margin-top:8px; font-size:18px; font-weight:600; }
   #backup { text-align:center; margin-top:8px; font-weight:600; }
   dl { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; margin:0; }
   dt { color:var(--muted); } dd { margin:0; font-variant-numeric:tabular-nums; }
@@ -43,6 +44,7 @@
   <section>
     <h2>Karar</h2>
     <div id="state">—</div>
+    <div id="plain"></div>
     <div id="backup"></div>
     <dl style="margin-top:12px">
       <dt>Merkezi alarm</dt><dd id="alarm"></dd>
@@ -71,12 +73,17 @@
 
   <section>
     <h2>Kalibrasyon (3 nokta)</h2>
-    <p class="muted" style="margin-top:0">Alarm simülatöründe <b>t</b> ile yalnızca test sesini çal (alarm başlamaz, yedek alarm çalmaz).
-      Her ölçüm 3 s sürer.</p>
+    <ol class="muted" style="margin-bottom:8px">
+      <li>Ses kapalıyken <b>1. Ortam</b>'a bas.</li>
+      <li>ALARM penceresinde <b>t</b> + Enter (yalnızca test sesi; telefon çalmaz), sonra <b>2. Açık</b>'a bas.</li>
+      <li>Laptopu montla <b>tamamen</b> sar (altı ve yanları da), <b>3. Engelli</b>'ye bas.</li>
+      <li>Montu kaldır, ALARM penceresinde <b>t</b> + Enter ile sesi kapat, <b>Eşiği kaydet</b>'e bas.</li>
+    </ol>
+    <p class="muted" style="margin-top:0">Her ölçüm 3 s sürer. Kaydettikten sonra telefonu ve laptopu oynatma.</p>
     <div class="row">
       <button data-cal="ambient">1. Ortam (ses kapalı)</button>
       <button data-cal="open">2. Açık (ses açık)</button>
-      <button data-cal="blocked">3. Engelli (telefon örtülü)</button>
+      <button data-cal="blocked">3. Engelli (laptop montla sarılı)</button>
     </div>
     <div id="calstatus" class="muted"></div>
     <table id="caltable" style="margin:8px 0"></table>
@@ -114,6 +121,11 @@
 <script>
 const COLORS = { IDLE: "var(--idle)", VERIFYING: "var(--warn)", COVERED: "var(--ok)",
                  FAILOVER: "var(--bad)", NO_DATA: "var(--bad)" };
+const PLAIN = { IDLE: "Alarm kapalı",
+                VERIFYING: "Alarm başladı, telefon sesi arıyor…",
+                COVERED: "Alarm odada duyuluyor",
+                FAILOVER: "Alarm odada duyulmuyor → telefon çalıyor",
+                NO_DATA: "Telefondan haber yok → yedek alarm açık (güvenli taraf)" };
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -130,6 +142,9 @@ function render(s) {
   $("conn").textContent = s.broker_connected ? "hub → broker: bağlı (TLS)" : "hub → broker: BAĞLI DEĞİL";
   $("state").textContent = s.state;
   $("state").style.background = COLORS[s.state];
+  $("plain").textContent = s.phone_online || s.state === "NO_DATA" ? PLAIN[s.state]
+                         : "Telefon bağlı değil: telefonda uygulamayı açıp Başlat'a bas";
+  $("plain").className = s.phone_online || s.state === "NO_DATA" ? "" : "bad";
   $("backup").innerHTML = s.backup ? '<span class="bad">Yedek alarm: AÇIK</span>'
                                    : '<span class="good">Yedek alarm: kapalı</span>';
   $("alarm").textContent = s.alarm_active ? "AKTİF (oturum " + s.session + ")" : "kapalı";

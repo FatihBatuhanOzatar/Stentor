@@ -87,7 +87,9 @@ speech and clapping do not count. The hub (`hub/fsm.py`) runs this state machine
 
 ## Run
 
-Run each command in its own terminal from the repository root:
+Double-click `start_demo.bat`. It opens the broker, the hub and the central alarm in their own windows,
+opens the dashboard and prints the PC's Wi-Fi address for the phone. The same commands by hand, each in
+its own terminal from the repository root:
 
 | Command | Role |
 |---|---|
@@ -101,9 +103,14 @@ On the phone, start the app, enter the PC's IP on the phone hotspot (or `127.0.0
 phone validates the server certificate against the private CA and the name `stentor-hub`, so the
 hotspot IP may change freely.
 
-Calibrate once per setup in the dashboard: Ambient, Open (test tone on), Obstructed (test tone on, phone
-covered), then Save. The threshold is stored in `results/calibration.json`. Acceptance runs can be
-recorded in the dashboard; `python -m hub.report` writes a summary to `results/report.md`.
+Calibrate once per setup in the dashboard: Ambient, Open (test tone on), Obstructed (test tone on,
+laptop fully wrapped in a coat), then Save. The threshold is stored in `results/calibration.json`.
+Acceptance runs can be recorded in the dashboard; `python -m hub.report` writes a summary to
+`results/report.md`.
+
+**Demo:** press `a` in the alarm window. The siren plays and the dashboard shows COVERED. Wrap the laptop
+in the coat: the dashboard shows FAILOVER and the phone plays the backup alarm. Unwrap it: COVERED again
+and the phone stops. Press `k` to end the alarm.
 
 ## Security
 
@@ -139,8 +146,9 @@ Field findings that changed the design:
    about 1.5–2 s later. The hub used to declare FAILOVER after 1.5 s of missing signal, before the sound
    had started. VERIFYING now fails over only after a 5 s timeout
    (`test_s2_late_siren_onset_does_not_trigger_backup`).
-2. **Covering the laptop speaker is a weak obstacle.** It reduced the level by only 2–7 dB. Covering the
-   phone gave 16 dB, so the obstruction is placed at the receiver.
+2. **The obstacle must fully enclose the laptop.** The speakers sit under and beside the body. A coat
+   laid loosely on top reduced the level by only 2–7 dB; wrapping the whole laptop tightly gave 15.9 dB
+   in Phase 0. The dashboard's calibration refuses less than 6 dB and says what to change.
 3. **The setup must not move after calibration.** A few centimetres shift the level into the hysteresis
    band, and the hub then fails safe after 5 s.
 
