@@ -13,7 +13,7 @@ final class Config {
     /** Bir analiz çerçevesinin süresi (ms). */
     static final int FRAME_MS = 50;
 
-    /** "İmza var" eşiği: iki ton da yerel gürültü tabanından en az bu kadar yüksek olmalı (dB). Faz 0 sonrası kilitlenecek. */
+    /** "İmza var" eşiği: iki ton da yerel gürültü tabanından en az bu kadar yüksek olmalı (dB). */
     static final double DETECT_SNR_DB = 10.0;
 
     /** Etiket değişince ilk 1 s (20 çerçeve) sayılmaz: örtü konurken/kalkarken ölçüm kirlenmesin. */

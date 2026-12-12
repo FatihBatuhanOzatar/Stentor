@@ -1,66 +1,48 @@
-# Faz 0 — Akustik Fizibilite
+# Phase 0: Acoustic Feasibility
 
-Tüm sistemi (MQTT, SQLite, panel) kurmadan önce gerçek telefonda üç soruyu ölçer:
+Measurements taken on the real phone before the rest of the system was built:
 
-1. **Ayrım:** PC hoparlörü örtülünce imza seviyesi ve SNR kaç dB düşüyor?
-2. **AGC:** `UNPROCESSED` kaynağında kazanç kontrolü var mı? PC'deki 12 dB'lik adım telefonda da ~12 dB ölçülüyor mu?
-3. **Kendini duyma:** Telefon kendi alarmını durdurduktan kaç ms sonra mikrofon temiz ölçüme dönüyor?
+1. **Separation:** how many dB does the signature level drop when the PC speaker is obstructed?
+2. **Gain control:** does the `UNPROCESSED` microphone source apply AGC? A 12 dB step at the PC should
+   measure about 12 dB on the phone.
+3. **Self-hearing:** how long after the phone stops its own alarm is the microphone clean again?
 
-| Dosya | Görevi |
+| File | Purpose |
 |---|---|
-| `pc/tone.py` | Test tonu üreticisi (2430 + 3570 Hz). Yalnızca Python standart kütüphanesini kullanır. |
-| `android/` | Saf Java, tek Activity ölçüm uygulaması. Harici kütüphane ve ağ izni yok. |
+| `pc/tone.py` | Test-tone generator (2430 + 3570 Hz), Python standard library only |
+| `android/` | Single-Activity Java measurement app, no external libraries, no network permission |
+| `measurements/` | Results of the two measurement runs |
 
-Uygulama her 50 ms'de yalnızca şu sayıları hesaplar: iki tonun seviyesi (dBFS) ve SNR'ı, 1 kHz yedek ton seviyesi, ham RMS (yalnızca bilgi için) ve kırpılma oranı. Ham ses bellekteki tek bir tamponda işlenir, kaydedilmez.
+Every 50 ms the app computes the level and SNR of both tones, the level of the 1 kHz backup tone, the RMS
+level and the clipping ratio. Raw audio is processed in a single memory buffer and is never stored.
 
-## Kurulum (bir kez)
+## Results
 
-1. **Windows:** Ayarlar → Sistem → Ses → hoparlörün → *Ses iyileştirmeleri: Kapalı*. Ses seviyesini sabitle (ör. %60) ve not al.
-2. **Telefon:** Geliştirici seçenekleri → *USB hata ayıklama* açık olsun. Telefonu USB ile bağla.
-3. **Kur:** `cd phase0\android` ve ardından `.\gradlew.bat installDebug`.
-4. "Stentor Faz 0" uygulamasını aç ve mikrofon iznini ver. Telefonun **alarm** ses seviyesini demoda kullanacağın seviyeye getir.
-
-## Ölçüm protokolü (~12 dk)
-
-**Yerleşim:** Telefonu demo mesafesine (2–3 m) koy: masada, ekran yukarı bakacak şekilde. Ölçüm sırasında telefona dokunma.
-
-**Kurallar:**
-- Her etikette ~20 s bekle.
-- Düzeni değiştirirken önce **Etiketsiz**'e bas, düzeni değiştir, sonra yeni etikete bas.
-- Etikete bastıktan sonraki ilk 1 s otomatik olarak atlanır.
-
-Kaynak: **UNPROCESSED** (ekranda "DESTEKLENMİYOR" yazıyorsa **VOICE_REC**). Ardından **Başlat**.
-
-| # | PC | Telefon | Süre |
-|---|---|---|---|
-| 1 | Ton kapalı, ortam sessiz | **Ortam** | 20 s |
-| 2 | Ton kapalı; telefonun ~1 m yakınında normal konuşma | **Konuşma** | 20 s |
-| 3 | `python phase0\pc\tone.py` | **Açık** | 20 s |
-| 4 | Ton çalarken **PC hoparlörünü** ceketle tamamen ört | **Engelli** | 20 s |
-| 5 | Ceketi kaldır, tonu durdur (Enter), sonra `python phase0\pc\tone.py --step 12` | **Adım** | 32 s |
-| 6 | Tonu durdur, sonra `python phase0\pc\tone.py` (sabit), hoparlör açık | **Kendini duyma testi** | ~35 s, dokunma |
-| 7 | — | **Durdur** | |
-| 8 | `python phase0\pc\tone.py --step 12` | Kaynağı **MIC** yap → Başlat → **Adım** 32 s → Durdur (karşılaştırma ölçümü) | |
-
-**Sonuçları gönderme:** **Paylaş** ile özet metnini gönder. Ya da telefon USB'ye takılıyken haber ver, dosyaları çekelim:
-`adb pull /sdcard/Android/data/com.stentor.probe/files/` (`faz0_ozet.txt` ve CSV dosyaları).
-
-## Nasıl yorumlanır, neyi kilitleyeceğiz?
-
-| Ölçüm | İyi sonuç | Kilitlenecek parametre |
+| Measurement | Result | Parameter |
 |---|---|---|
-| Ortam / Konuşma: imza % | ~0 olmalı, SNR p90 < 10 dB | İmza (algılama) eşiği |
-| Açık: imza %, SNR p10 | ~%100, ≥ 15 dB | — |
-| Ayrım (Açık − Engelli) minL | ≥ 8–10 dB | Yeterlilik eşiği + histerezis |
-| Adım UNP | ≈ 12 dB (MIC bundan belirgin düşükse, test AGC'yi gerçekten yakalayabiliyor demektir) | Mikrofon kaynağı |
-| t_own / t_rec | Birkaç yüz ms | Dinleme penceresinin koruma süresi |
-| calarkenSNR / calarkenDL | Bilgi amaçlı: kendi alarmımız ana tonları bozuyor mu? | Trade-off tablosu için kanıt |
+| Signature in ambient noise / speech | 0.0 % / 0.2 % of frames, SNR p90 ≤ 3.1 dB | Signature rule: SNR ≥ 15 dB on both tones |
+| Signature with the tone on | 100 % of frames, SNR p10 ≥ 41 dB | same |
+| Level, open → laptop wrapped | −71.5 → −87.4 dBFS (15.9 dB) | Threshold at the midpoint, ±2 dB hysteresis |
+| 12 dB step, `UNPROCESSED` | 11.8 dB | Microphone source: `UNPROCESSED` |
+| Recovery from own alarm | at most 500 ms (5 trials) | Guard time: 600 ms |
 
-**Notlar:**
-- Laptop hoparlörleri genelde gövdenin altında veya yanlarındadır. Ceketle gövdenin tamamını sar.
-- Adım testi tüm ses zincirini ölçer. Hem UNP hem MIC düşük çıkarsa sıkıştırma PC tarafındadır (ses iyileştirmeleri).
-- Zamanlar 50 ms'lik çerçeveler halinde ölçülür (±50 ms).
+## Reproducing the measurements
 
-## Birim testleri (telefon gerekmez)
+Setup: turn off audio enhancements in Windows, fix the speaker volume, then install the app with
+`cd phase0\android` and `.\gradlew.bat installDebug`. Place the phone on a table with the screen up and do
+not move it. Select the `UNPROCESSED` source and press **Başlat** (Start).
 
-`cd phase0\android` ve ardından `.\gradlew.bat testDebugUnitTest`: DSP ve test zamanlaması için 10 test.
+| # | PC | Label in the app | Duration |
+|---|---|---|---|
+| 1 | Tone off, quiet room | **Ortam** (ambient) | 20 s |
+| 2 | Tone off, normal speech about 1 m from the phone | **Konuşma** (speech) | 20 s |
+| 3 | `python phase0\pc\tone.py` | **Açık** (open) | 20 s |
+| 4 | Tone on, laptop fully wrapped in a jacket | **Engelli** (obstructed) | 20 s |
+| 5 | `python phase0\pc\tone.py --step 12`, laptop uncovered | **Adım** (step) | 32 s |
+| 6 | `python phase0\pc\tone.py`, laptop uncovered | **Kendini duyma testi** (self-hearing test) | 35 s |
+
+Select **Etiketsiz** (no label) while changing the setup. The first second after each label change is
+skipped. Results can be exported with **Paylaş** (share) or copied over USB:
+`adb pull /sdcard/Android/data/com.stentor.probe/files/`
+
+Unit tests (no phone needed): `cd phase0\android` and `.\gradlew.bat testDebugUnitTest`.

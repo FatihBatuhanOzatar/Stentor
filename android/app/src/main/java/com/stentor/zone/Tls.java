@@ -15,11 +15,11 @@ import javax.net.ssl.SSLSocketFactory;
 import javax.net.ssl.TrustManagerFactory;
 
 /**
- * TLS ayarı: telefon YALNIZCA bizim CA'mıza güvenir ve sunucu sertifikasında "stentor-hub" adını arar.
+ * TLS ayarı: telefon YALNIZCA projenin CA'sına güvenir ve sunucu sertifikasında "stentor-hub" adını arar.
  *
- * Neden adı IP yerine kontrol ediyoruz? Hotspot her açılışta PC'ye farklı bir IP verebilir.
+ * IP yerine ad kontrol edilir, çünkü hotspot her açılışta PC'ye farklı bir IP verebilir.
  * Sertifikayı IP'ye bağlamak yerine sabit bir ada bağladık; güvenlik aynıdır çünkü o adla
- * sertifikayı yalnızca bizim CA'mız (özel anahtarı PC'den çıkmaz) imzalayabilir.
+ * sertifikayı yalnızca projenin CA'sı (özel anahtarı PC'den çıkmaz) imzalayabilir.
  */
 final class Tls {
     private Tls() {}

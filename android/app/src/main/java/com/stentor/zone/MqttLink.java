@@ -84,7 +84,7 @@ final class MqttLink implements MqttCallbackExtended {
         publish(Config.T_ACK, json, 1, false);
     }
 
-    /** Düzgün kapanış: LWT gönderilmez, "offline"ı kendimiz yayınlarız. */
+    /** Düzgün kapanış: LWT gönderilmez, "offline" istemci tarafından yayınlanır. */
     void close() {
         try {
             if (client.isConnected()) {
@@ -143,7 +143,7 @@ final class MqttLink implements MqttCallbackExtended {
 
     @Override
     public void deliveryComplete(IMqttDeliveryToken token) {
-        // QoS 1 teslim onayı; ayrıca bir şey yapmıyoruz
+        // QoS 1 teslim onayı; ek işlem gerekmez
     }
 
     // ------------------------------------------------------------------ iç

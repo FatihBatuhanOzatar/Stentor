@@ -48,7 +48,7 @@ final class DutyCycle {
         return Action.NONE;
     }
 
-    /** Şu anki çerçeve merkezi sinyal için geçerli kanıt olabilir mi? (kendi sesimiz yok mu) */
+    /** Şu anki çerçeve merkezi sinyal için geçerli kanıt olabilir mi? (telefonun kendi sesi yok mu) */
     boolean listening() {
         return on ? pos >= Config.PLAY_FRAMES + Config.GUARD_FRAMES : guardLeft == 0;
     }

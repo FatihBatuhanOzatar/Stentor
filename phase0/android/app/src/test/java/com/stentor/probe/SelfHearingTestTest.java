@@ -16,16 +16,16 @@ public class SelfHearingTestTest {
         SelfHearingTest test = new SelfHearingTest();
         SelfHearingTest.Action last = null;
         for (int trial = 0; trial < SelfHearingTest.TRIALS; trial++) {
-            for (int i = 0; i < SelfHearingTest.BASE; i++) {  // taban: ana ton -40, kendi tonumuz yok
+            for (int i = 0; i < SelfHearingTest.BASE; i++) {  // taban: ana ton -40, kendi ton yok
                 SelfHearingTest.Action a = test.onFrame(frame(-40, -90, 0));
                 assertEquals(i == SelfHearingTest.BASE - 1 ? SelfHearingTest.Action.START_PLAY : SelfHearingTest.Action.NONE, a);
             }
-            for (int i = 0; i < SelfHearingTest.PLAY; i++) {  // çalma: kendi tonumuz çok yüksek, %10 kırpılma
+            for (int i = 0; i < SelfHearingTest.PLAY; i++) {  // çalma: kendi ton çok yüksek, %10 kırpılma
                 SelfHearingTest.Action a = test.onFrame(frame(-30, -10, 0.1));
                 assertEquals(i == SelfHearingTest.PLAY - 1 ? SelfHearingTest.Action.STOP_PLAY : SelfHearingTest.Action.NONE, a);
             }
             for (int i = 0; i < SelfHearingTest.AFTER; i++) {
-                double own = i < 4 ? -20 : -90;   // kendi tonumuzun kuyruğu 4 çerçeve (200 ms) sürer
+                double own = i < 4 ? -20 : -90;   // kendi tonun kuyruğu 4 çerçeve (200 ms) sürer
                 double main = i < 6 ? -50 : -40;  // ana ton seviyesi 6 çerçeve (300 ms) sonra tabana döner
                 last = test.onFrame(frame(main, own, 0));
             }

@@ -10,7 +10,7 @@ def make_client(user, client_id, status_topic, keepalive=5):
     """TLS'li, kimlik bilgili ve LWT'li bir istemci hazırlar (henüz bağlanmaz).
 
     LWT (Last Will): istemci düzgün kapanmadan koparsa broker `status_topic`'e kalıcı
-    (retained) "offline" yayınlar. Böylece canlılık için ayrıca bir protokol yazmıyoruz.
+    (retained) "offline" yayınlar. Böylece canlılık için ayrı bir protokol gerekmez.
     """
     env = load_env()
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=client_id)
@@ -23,7 +23,7 @@ def make_client(user, client_id, status_topic, keepalive=5):
 
 
 def close(client, status_topic):
-    """Düzgün kapanış: LWT gönderilmez, bu yüzden "offline"ı kendimiz yayınlarız."""
+    """Düzgün kapanış: LWT gönderilmez, bu yüzden "offline" açıkça yayınlanır."""
     info = client.publish(status_topic, "offline", qos=1, retain=True)
     try:
         info.wait_for_publish(timeout=2)

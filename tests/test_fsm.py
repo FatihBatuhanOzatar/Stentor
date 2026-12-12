@@ -97,7 +97,7 @@ def test_s3_insufficient_from_start_triggers_failover():
 
 
 def test_s2_late_siren_onset_does_not_trigger_backup():
-    # Sahada bulundu: alarm mesajı anında gelir, laptop'un sesi ~2 s sonra başlar.
+    # Alarm mesajı anında gelir, laptop'un sesi ~2 s sonra başlar.
     r = Run()
     r.frames(1, level=-110.0, snr=0.0)
     r.alarm(True)

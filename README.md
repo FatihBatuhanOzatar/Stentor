@@ -26,25 +26,21 @@ play a local backup alarm.
 
 ## Why verify instead of always sounding the backup
 
-- **It fails safe.** The backup stays silent only when there is measured evidence that the central alarm
+- **Fail-safe default:** the backup stays silent only when there is measured evidence that the central alarm
   is audible in the room. No data, a lost link, or no confirmation within 5 s all turn it on.
-- **The evidence is the value.** Conventional systems supervise the speaker wiring, not whether sound
-  reaches each room. Stentor turns "alarm sent" into "alarm heard" and logs it per zone with timestamps,
-  so a dead zone becomes something that can be found and repaired. An always-on backup would hide it.
-- **Dead zones change.** New machines, shelving or a closed door can mask an alarm that was audible at
-  commissioning. Each frame is compared with the current noise floor, so masking by new noise is caught
-  live, and a new obstruction shows up at the next alarm or alarm test.
-- **Many uncoordinated sirens hurt.** Extra sound everywhere reduces the intelligibility of evacuation
-  announcements. The backup plays only where it is needed.
+- **Dead zones are recorded:** each decision is logged with a timestamp, so a room where the alarm is not
+  audible can be found and repaired. An always-on backup would hide the fault.
+- **Conditions change:** new machines, shelving or a closed door can mask an alarm that used to be audible.
+  Audibility is measured again at every alarm, against the current noise floor.
+- **Less unnecessary noise:** the backup plays only where it is needed.
 
-Use cases: automated per-room audibility checks during routine alarm tests (schools, factories,
+Possible use cases: automated per-room audibility checks during routine alarm tests (schools, factories,
 hospitals), noisy workplaces where machinery masks the alarm, and non-audible local actions (light,
 vibration, notification) for hearing-impaired occupants on the same pipeline.
 
-**Closed loop.** The central siren changes the room, the phone measures the room, the hub decides, the
-phone's backup changes the room again, and the hub keeps measuring and withdraws the backup once the
-siren is heard again. No person is in the loop. The phone acknowledges each command, and its own backup
-sound, which its microphone also hears, is excluded from the decision.
+**Closed loop:** the phone measures the siren, the hub decides, and the phone plays the backup. The hub
+keeps measuring and switches the backup off once the siren is audible again, without a person in the
+loop. The phone's own backup sound is excluded from the decision.
 
 ## Why MQTT
 
@@ -53,7 +49,7 @@ sound, which its microphone also hears, is excluded from the decision.
 - **Retained messages:** a phone that reconnects immediately receives the current alarm state and its
   current command.
 - **Last Will (LWT):** the broker announces when a device drops off. The hub uses this to detect a lost
-  link without inventing a heartbeat protocol.
+  link without a separate heartbeat protocol.
 - **QoS per topic:** telemetry at 20 Hz uses QoS 0 (a lost frame is replaced 50 ms later). Commands and
   acknowledgements use QoS 1.
 - **Built-in TLS and username/password** in Mosquitto, which covers the security requirement directly.
@@ -159,7 +155,7 @@ connected to 8883. Android JVM tests: `cd android; .\gradlew.bat testDebugUnitTe
 | S2 alarm audible, backup stays off | pass | **pass**: COVERED 4.1 s after the alarm started (siren onset included) |
 | S3 alarm inaudible from the start | pass | not yet verified |
 | S4 obstruction during the alarm | pass | **pass**: laptop wrapped in a coat, FAILOVER after ~1.5 s, phone ack 113 ms |
-| S5 obstruction removed | pass | **pass**: backed off to COVERED automatically, ack 66 ms |
+| S5 obstruction removed | pass | **pass**: returned to COVERED automatically, ack 66 ms |
 | S6 alarm stopped while backup plays | pass | **pass**: backup off on alarm stop, acks 60–95 ms (3 runs) |
 | S7 backup does not fool the sensor | pass | **pass**: 192 of 265 FAILOVER frames marked invalid by the duty cycle; the valid ones stayed below the threshold while covered; no oscillation |
 | S8 link loss | pass | LWT and reconnect verified over USB; fail-safe during an active alarm not yet verified |
@@ -169,20 +165,18 @@ S2, S4, S5 and S7 were verified together in one run on 2026-12-10, indoors, with
 hotspot (TLS 1.3). Calibration for that setup: ambient −118.6 dBFS, open −63.6 dBFS, laptop wrapped
 −77.3 dBFS, separation 13.7 dB, threshold −70.5 dBFS.
 
-Field findings that changed the design:
+Design notes from the measurements:
 
 1. **The siren starts late.** The digital alarm message arrives at once but the laptop's audio begins
-   about 1.5–2 s later. The hub used to declare FAILOVER after 1.5 s of missing signal, before the sound
-   had started. VERIFYING now fails over only after a 5 s timeout
+   about 1.5–2 s later. VERIFYING therefore fails over only after a 5 s timeout
    (`test_s2_late_siren_onset_does_not_trigger_backup`).
 2. **The obstacle must fully enclose the laptop.** The speakers sit under and beside the body. A coat
    laid loosely on top reduced the level by only 2–7 dB; wrapping the whole laptop tightly gave 15.9 dB
    in Phase 0. The dashboard's calibration refuses less than 6 dB and says what to change.
-3. **Calibrate per installation.** A threshold carried over from another setup let a wrapped laptop
-   still count as audible; after calibrating in place the same coat triggered the backup. Once
-   calibrated, the setup must not move: a few centimetres shift the level into the hysteresis band.
-4. **Recovery is deliberately slower than failover.** While the backup plays, the phone listens only in
+3. **Calibrate per installation.** A threshold from a different setup can classify a wrapped laptop as
+   audible. After calibration, the laptop, the phone and the volume must stay unchanged.
+4. **Recovery is slower than failover.** While the backup plays, the phone listens only in
    0.6 s windows and the hub needs 0.8 s of good evidence. In the verified run, the backup stopped about
-   5 s after the level began to rise again. Stopping late is the safe direction.
+   5 s after the level began to rise again.
 
 Phase 0 feasibility measurements are in `phase0/`.

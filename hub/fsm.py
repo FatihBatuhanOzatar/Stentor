@@ -25,9 +25,9 @@ BACKUP_ON_STATES = (FAILOVER, NO_DATA)
 
 Transition = namedtuple("Transition", "time old new reason")
 
-# --- Faz 0 ölçümleriyle kilitlenen parametreler (phase0/measurements/2026-12-09_run2.txt) ---
+# --- Faz 0 ölçümlerinden belirlenen parametreler (phase0/measurements/2026-12-09_run2.txt) ---
 DETECT_SNR_DB = 15.0          # imza: iki ton da yerel gürültü tabanından en az bu kadar yüksek
-DEFAULT_THRESHOLD_DB = -79.5  # yeterlilik eşiği T (sınıfta kalibrasyonla güncellenir)
+DEFAULT_THRESHOLD_DB = -79.5  # yeterlilik eşiği T (kalibrasyonla güncellenir)
 HYSTERESIS_DB = 2.0           # "iyi" ≥ T+2, "kötü" < T−2; arası kararsız bölge (aç-kapa salınımı olmaz)
 MEDIAN_FRAMES = 5             # tek çerçevelik sıçramaları eleyen medyan penceresi
 GOOD_TO_COVER = 20            # VERIFYING → COVERED: art arda 20 iyi çerçeve (1 s)

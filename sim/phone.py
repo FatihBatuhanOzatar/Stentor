@@ -16,7 +16,7 @@ from hub.mqttutil import close, make_client
 
 OPEN_DB, BLOCKED_DB = -71.5, -87.4
 FRAME_S = 0.05
-# Yedek alarm çalarken dinleme döngüsü (Faz 3'te Android uygulamasında da aynı fikir):
+# Yedek alarm çalarken dinleme döngüsü (Android uygulamasıyla aynı):
 PLAY_S, GUARD_S, LISTEN_S = 1.0, 0.6, 0.6   # GUARD_S = Faz 0'da ölçülen kendi-sesini-duyma koruması
 
 
@@ -70,7 +70,7 @@ class SimPhone:
         if cmd["backup"] != self.backup:
             self.backup = cmd["backup"]
             self.backup_since = time.time()
-        # ack = "komutu uyguladım, oynatma başladı/durdu"; sesin duyulduğunun kanıtı DEĞİL
+        # ack = komut uygulandı, oynatma başladı/durdu; sesin duyulduğunun kanıtı DEĞİL
         client.publish(m.T_ACK, m.encode({"cmd_id": cmd["cmd_id"], "backup": self.backup, "ts": m.now_ms()}), qos=1)
         self.acked.append(cmd["cmd_id"])
 

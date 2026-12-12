@@ -159,7 +159,7 @@ public class MainActivity extends Activity {
                 }
                 Features f = dsp.analyze(frame);
 
-                // 1) Telemetri. valid: bu çerçeve kendi sesimizden ve kırpılmadan arınmış mı?
+                // 1) Telemetri. valid: bu çerçeve telefonun kendi sesinden ve kırpılmadan arınmış mı?
                 boolean valid = duty.listening() && f.clip < Config.CLIP_INVALID;
                 seq++;
                 link.publishTelemetry(Messages.telemetry(seq, System.currentTimeMillis(), f, valid, duty.isOn()));

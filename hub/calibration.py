@@ -1,4 +1,4 @@
-"""Sınıf içi 3 noktalı kalibrasyon: Ortam, Açık, Engelli.
+"""Yerinde 3 noktalı kalibrasyon: Ortam, Açık, Engelli.
 
 Yalnızca merkezi alarmın TEST SESİ çalarken yapılır (sim.central_alarm'da `t` tuşu).
 Dijital alarm kapalı kaldığı için hub IDLE'da kalır ve telefon yedek alarm çalmaz.
@@ -6,7 +6,7 @@ Dijital alarm kapalı kaldığı için hub IDLE'da kalır ve telefon yedek alarm
   Ortam   (ton kapalı)       : imza oranı düşük olmalı → ortam sesi tonla karışmıyor mu?
   Açık    (ton açık)         : imza neredeyse her çerçevede olmalı → seviye medyanı
   Engelli (ton açık, laptop montla sarılı) : seviye medyanı
-  Eşik T = (Açık + Engelli) / 2   (Faz 0'da elle yaptığımız hesabın aynısı)
+  Eşik T = (Açık + Engelli) / 2
 
 Seviye olarak iki tondan zayıfının ham seviyesi (min(l1, l2)) kullanılır; imza olmasa bile
 ölçülebilir, böylece hiç duyulmayan "Engelli" durumu da bir sayı verir.

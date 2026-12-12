@@ -6,7 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-/** Çal → sus → dinle döngüsü: kendi sesimizin olduğu çerçeveler asla geçerli sayılmamalı. */
+/** Çal → sus → dinle döngüsü: telefonun kendi sesinin olduğu çerçeveler asla geçerli sayılmamalı. */
 public class DutyCycleTest {
 
     @Test

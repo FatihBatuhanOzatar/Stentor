@@ -78,7 +78,7 @@ public class TlsTest {
     @Test
     public void wrongServerNameIsRefused() throws Exception {
         assumeTrue("broker çalışmıyor", brokerRunning());
-        // Sertifika bizim CA'mızdan ama "evil-hub" adını taşımıyor → TLS aşamasında reddedilmeli.
+        // Sertifika projenin CA'sından ama "evil-hub" adını taşımıyor → TLS aşamasında reddedilmeli.
         MqttException e = connect("evil-hub", BuildConfig.MQTT_PASSWORD);
         assertNotNull(e);
         assertTrue(String.valueOf(e.getCause()), e.getCause() instanceof SSLPeerUnverifiedException);

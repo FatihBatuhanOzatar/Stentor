@@ -43,8 +43,8 @@ def test_plaintext_client_gets_no_answer_on_tls_port(env):
 
 
 def test_client_refuses_server_not_signed_by_our_ca(env):
-    # İstemci yalnızca bizim CA'mıza güveniyorsa sahte sunucuyu reddeder.
-    # Tersini kanıtlıyoruz: genel (işletim sistemi) CA'larıyla bizim sunucumuz doğrulanamıyor.
+    # İstemci yalnızca projenin CA'sına güveniyorsa sahte sunucuyu reddeder.
+    # Ters kontrol: genel (işletim sistemi) CA'larıyla projenin sunucusu doğrulanamaz.
     assert try_connect("hub", env["STENTOR_HUB_PASSWORD"], ca_file=None) == "SSLCertVerificationError"
 
 

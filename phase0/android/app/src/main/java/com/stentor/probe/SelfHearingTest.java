@@ -21,7 +21,7 @@ final class SelfHearingTest {
     static final int PLAY = 40;    // 2 s yedek ton çalar
     static final int AFTER = 60;   // durdurma komutundan sonra 3 s dinlenir
     static final int TRIALS = 5;
-    static final double OWN_MARGIN_DB = 3.0;  // kendi tonumuz tabana bu kadar yaklaşınca "sustu" sayılır
+    static final double OWN_MARGIN_DB = 3.0;  // telefonun kendi tonu tabana bu kadar yaklaşınca "sustu" sayılır
     static final double REC_TOL_DB = 2.0;     // ana ton seviyesi tabana bu kadar dönünce "toparlandı" sayılır
     static final int HOLD = 3;                // koşul art arda bu kadar çerçeve sürmeli (tek çerçevelik şans elenir)
 
@@ -31,7 +31,7 @@ final class SelfHearingTest {
         double clipMax;    // çalarken en yüksek kırpılma oranı
         double baseSnr;    // çalmadan önce ana tonun SNR'ı (PC tonu açık mıydı?)
         double playSnr;    // çalarken ana tonun SNR'ı (frekans ayrımı tek başına yeter miydi?)
-        double playShift;  // çalarken ana ton seviyesindeki kayma, dB (kendi alarmımız ana tonlara sızıyor mu?)
+        double playShift;  // çalarken ana ton seviyesindeki kayma, dB (telefonun alarmı ana tonlara sızıyor mu?)
     }
 
     final List<Trial> trials = new ArrayList<>();
@@ -78,7 +78,7 @@ final class SelfHearingTest {
             return Action.STOP_PLAY;
         }
 
-        // 3) Durdurma komutundan sonra: kendi tonumuz ne zaman sustu, ana ton ne zaman tabana döndü?
+        // 3) Durdurma komutundan sonra: telefonun kendi tonu ne zaman sustu, ana ton ne zaman tabana döndü?
         int after = i - (BASE + PLAY);
         ownRun = f.lb <= refOwn + OWN_MARGIN_DB ? ownRun + 1 : 0;
         if (cur.ownMs < 0 && ownRun == HOLD) cur.ownMs = (after - HOLD + 1) * Config.FRAME_MS;

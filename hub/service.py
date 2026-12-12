@@ -209,7 +209,7 @@ class Hub:
         self._log(f"komut: yedek alarm {'AÇ' if cmd['backup'] else 'KAPAT'}")
 
     def _reject(self, msg, now):
-        self.store.event(now, "rejected", msg.topic)   # içeriği saklamıyoruz, yalnızca konu
+        self.store.event(now, "rejected", msg.topic)   # içerik saklanmaz, yalnızca konu
         self._log(f"şemaya uymayan mesaj atıldı: {msg.topic}")
 
     def _log(self, text):
